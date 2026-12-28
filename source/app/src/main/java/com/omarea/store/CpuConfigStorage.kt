@@ -35,7 +35,7 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
      * every requested CPU and GPU value; an empty command list is not treated
      * as success unless the requested values are already present.
      */
-    fun applyCpuConfigVerified(context: Context, configFile: String? = null): Boolean {
+    fun applyCpuConfigVerified(configFile: String? = null): Boolean {
         val isSamsungA55 = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
                 Build.MODEL.equals("SM-A5560", ignoreCase = true)
         if (!isSamsungA55) return false
@@ -177,7 +177,7 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
             // Never replay legacy cached shell commands on A55. Use the
             // verified path so callers can distinguish a real read-back from
             // a skipped or denied write.
-            applyCpuConfigVerified(context, name)
+            applyCpuConfigVerified(name)
         } else if (File(cacheName).exists()) {
             KeepShellPublic.doCmdSync(cacheName)
         } else if (exists(name)) {
