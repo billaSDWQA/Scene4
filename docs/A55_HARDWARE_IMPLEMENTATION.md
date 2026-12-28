@@ -98,3 +98,12 @@ The original Scene4 GPU settings page previously recognized only Adreno and Mali
 - The generic Scene4 GPU API signatures remain available; non-A55 code paths are unchanged.
 
 **Still unverified on hardware:** current node write permissions, SELinux acceptance, kernel-side write/read-back behavior, and thermal stability must be tested on the actual SM-A5560. Until then, keep GPU controls disabled when the access check fails and do not infer that a control is safe merely because it appears in the UI.
+
+
+## Final repository/build status (2026-12-28)
+
+- Selective Scene5 backport and the guarded SM-A5560/Xclipse integration were merged into `main` via commit `5da7e708643d6cdb095bb01cfc99a0f317022f65`.
+- Merged feature head: `0298ef2e6dfe3fbda855259747c46e2c7f9d7b96`.
+- GitHub Actions run #64 (`52203437556`) completed successfully, including `:app:assembleDebug` and artifact upload.
+- APK artifact: `Scene4-A55-debug/app-debug.apk`, 8,145,762 bytes; SHA-256: `f4826827e63c4c093f3c10d82c08bb340af0ab13387d231eb2dfb08735549743`.
+- Runtime validation is still pending: obtain a fresh read-only SM-A5560 node/permission capture before enabling any A55 hardware write. Do not treat historical node values as defaults.
