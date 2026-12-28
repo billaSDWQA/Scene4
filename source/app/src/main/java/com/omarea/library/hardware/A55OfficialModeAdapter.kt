@@ -1,8 +1,6 @@
 package com.omarea.library.hardware
 
 import android.util.Log
-import com.omarea.Scene
-import com.omarea.vtools.services.A55PerformanceService
 import com.omarea.common.shell.KeepShellPublic
 import com.omarea.library.shell.CpuFrequencyUtils
 import com.omarea.library.shell.GpuUtils
@@ -11,61 +9,64 @@ import com.omarea.model.CpuStatus
 import com.omarea.scene_mode.ModeSwitcher
 
 /**
- * Translates Scene 4.7.3's original active/conservative mode profiles to the
- * live SM-A5560 policy, cpuset, CPU-online and Xclipse interfaces.
- * It does not run the legacy Exynos5 shell script or a second scheduler.
+ * Translates the original Scene 4.7.3 Exynos5 profile values to SM-A5560.
+ * The four official modes and UI remain unchanged; unsupported legacy HMP,
+ * interactive governor tunables, Mali voltage tables and charge-current nodes
+ * are not written on Exynos 1480.
  */
 object A55OfficialModeAdapter {
-    internal data class ModeTuning(
-        val littleMin: Int,
-        val littleMax: Int,
-        val bigMin: Int,
-        val bigMax: Int
+    private data class ModeTuning(val littleMin: Long, val littleMax: Long,
+                                  val bigMin: Long, val bigMax: Long)
+
+    private val officialCpuSets = linkedMapOf(
+        "system-background" to "0-3",
+        "background" to "0-1",
+        "foreground/boost" to "4-7",
+        "foreground" to "0-7",
+        "top-app" to "0-7",
+        "dex2oat" to "0-6"
     )
 
-    private val cpusetGroups = listOf(
-        "system-background", "background", "foreground", "top-app", "dexopt"
-    )
-
-    internal fun tuning(mode: String, source: String): ModeTuning? {
+    private fun tuning(mode: String, source: String): ModeTuning? {
         val conservative = source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE
         return when (mode) {
-            "powersave" -> ModeTuning(0, 93, 0, 38)
-            "balance" -> if (conservative) ModeTuning(0, 93, 0, 53)
-                else ModeTuning(0, 83, 0, 68)
-            "performance" -> ModeTuning(0, 93, 0, 87)
-            "fast" -> if (conservative) ModeTuning(0, 100, 34, 100)
-                else ModeTuning(0, 100, 45, 100)
+            "powersave" -> ModeTuning(50000, 1900000, 50000, 1040000)
+            "balance" -> if (conservative) ModeTuning(100000, 1900000, 100000, 1456000)
+                else ModeTuning(100000, 1690000, 100000, 1872000)
+            "performance" -> ModeTuning(100000, 1900000, 100000, 2392000)
+            "fast" -> if (conservative) ModeTuning(100000, 3000000, 936000, 2900000)
+                else ModeTuning(100000, 3000000, 1248000, 2900000)
             else -> null
         }
     }
 
-    private fun choose(values: Array<String>, percent: Int, roundUp: Boolean): String? {
+    private fun chooseFrequency(values: Array<String>, requested: Long, minimum: Boolean): String? {
         val sorted = values.mapNotNull { it.trim().toLongOrNull() }
             .filter { it > 0L }.distinct().sorted()
         if (sorted.isEmpty()) return null
-        val target = sorted.last() * percent / 100L
-        return (if (roundUp) sorted.firstOrNull { it >= target } else sorted.lastOrNull { it <= target })
-            ?.toString() ?: sorted.last().toString()
+        return if (minimum) sorted.firstOrNull { it >= requested }?.toString() ?: sorted.last().toString()
+        else sorted.lastOrNull { it <= requested }?.toString() ?: sorted.first().toString()
     }
 
-    private fun chooseGovernor(values: Array<String>): String? {
-        val preference = listOf("energy_aware", "schedutil", "conservative", "powersave", "performance")
-        return preference.firstOrNull { candidate -> values.any { it.trim() == candidate } }
+    private fun chooseCpuGovernor(values: Array<String>): String? {
+        // Scene's original "interactive" CPU governor is not present on this kernel.
+        return listOf("schedutil", "energy_aware", "conservative", "powersave", "performance")
+            .firstOrNull { candidate -> values.any { it.trim() == candidate } }
+    }
+
+    private fun chooseGpuGovernor(values: Array<String>): String? {
+        // Both official base scripts use a demand-driven Mali policy.
+        return listOf("interactive", "conservative", "profiler", "static")
+            .firstOrNull { candidate -> values.any { it.trim() == candidate } }
     }
 
     fun isSupported(): Boolean {
-        if (!DeviceBuildIdentity.current().isSamsungA5560()) return false
-        if (!KeepShellPublic.checkRoot()) return false
+        if (!DeviceBuildIdentity.current().isSamsungA5560() || !KeepShellPublic.checkRoot()) return false
         val cpu = CpuFrequencyUtils()
         if (cpu.getClusterInfo().size != 2) return false
         for (cluster in 0..1) {
             if (cpu.getAvailableFrequencies(cluster).size < 2 ||
                 cpu.getAvailableGovernors(cluster).isEmpty()) return false
-        }
-        for (group in cpusetGroups) if (cpu.getA55CpuSet(group).isBlank()) return false
-        for (core in listOf(1, 2, 3, 5, 6, 7)) {
-            if (!cpu.isA55CoreOnlineNodeWritable(core)) return false
         }
         return GpuUtils.isA55GPU() && GpuUtils.getAvailableFreqs().size >= 2 &&
             GpuUtils.getGovernors().isNotEmpty()
@@ -73,24 +74,18 @@ object A55OfficialModeAdapter {
 
     fun apply(mode: String, source: String): Boolean {
         val plan = tuning(mode, source) ?: return false
-        // Stop any legacy adaptive service even if a later capability check fails;
-        // otherwise its sticky writer could keep fighting the official profile.
-        if (!A55PerformanceService.stopAndRestore(Scene.context.applicationContext)) {
-            Log.e("Scene4-A55", "Adaptive baseline restore failed; refusing overlapping writers")
-            return false
-        }
         if (!isSupported()) return false
         val cpu = CpuFrequencyUtils()
-
         val targetCpu = CpuStatus()
         val oldCpu = CpuStatus()
+
         for (cluster in 0..1) {
             val frequencies = cpu.getAvailableFrequencies(cluster)
-            val minPercent = if (cluster == 0) plan.littleMin else plan.bigMin
-            val maxPercent = if (cluster == 0) plan.littleMax else plan.bigMax
-            val min = choose(frequencies, minPercent, true) ?: return false
-            val max = choose(frequencies, maxPercent, false) ?: return false
-            val governor = chooseGovernor(cpu.getAvailableGovernors(cluster)) ?: return false
+            val minTarget = if (cluster == 0) plan.littleMin else plan.bigMin
+            val maxTarget = if (cluster == 0) plan.littleMax else plan.bigMax
+            val min = chooseFrequency(frequencies, minTarget, true) ?: return false
+            val max = chooseFrequency(frequencies, maxTarget, false) ?: return false
+            val governor = chooseCpuGovernor(cpu.getAvailableGovernors(cluster)) ?: return false
             if (min.toLong() > max.toLong()) return false
             targetCpu.cpuClusterStatuses.add(CpuClusterStatus().apply {
                 min_freq = min
@@ -108,109 +103,90 @@ object A55OfficialModeAdapter {
         }
 
         val oldCpuSets = linkedMapOf<String, String>()
-        for (group in cpusetGroups) {
-            val value = cpu.getA55CpuSet(group)
-            if (value.isBlank()) return false
-            oldCpuSets[group] = value
+        val targetCpuSets = linkedMapOf<String, String>()
+        val presentGroups = cpu.getA55CpuSetGroups()
+        for ((group, mask) in officialCpuSets) {
+            if (!presentGroups.contains(group)) continue
+            val old = cpu.getA55CpuSet(group)
+            if (old.isBlank()) return false
+            oldCpuSets[group] = old
+            targetCpuSets[group] = mask
         }
+
         val oldOnline = (0..7).map { cpu.getCoreOnlineState(it) }
+        val writableOnline = (0..7).map { cpu.isA55CoreOnlineNodeWritable(it) }
         val oldGpuMin = GpuUtils.getMinFreq().trim()
         val oldGpuMax = GpuUtils.getMaxFreq().trim()
         val oldGpuGovernor = GpuUtils.getGovernor().trim()
         if (oldGpuMin.isEmpty() || oldGpuMax.isEmpty() || oldGpuGovernor.isEmpty()) return false
 
-        // These masks are the common cpuset() values in Scene's original
-        // Exynos5 base profiles. A55's dexopt group replaces the old dex2oat group.
-        val targetCpuSets = linkedMapOf(
-            "system-background" to "0-3",
-            "background" to "0-1",
-            "foreground" to "0-7",
-            "top-app" to "0-7",
-            "dexopt" to "0-6"
-        )
+        // Original powersave turns CPU6/7 off; other modes bring all cores online.
+        // Unsupported hotplug nodes are skipped while the policy frequency profile remains active.
         val targetOnline = (0..7).map { core ->
-            if (mode == "powersave") core !in listOf(6, 7) else true
+            if (mode == "powersave") core != 6 && core != 7 else true
         }
 
-        fun rollbackCpuAndPlatform(): Boolean {
+        fun rollbackPlatform(): Boolean {
             var ok = true
             val rollbackCommands = cpu.buildShell(oldCpu)
-            if (rollbackCommands.isNotEmpty()) {
-                KeepShellPublic.doCmdSync(rollbackCommands.joinToString("\n"))
-            }
+            if (rollbackCommands.isNotEmpty()) KeepShellPublic.doCmdSync(rollbackCommands.joinToString("\n"))
             ok = cpu.verifyA55CpuProfile(oldCpu) && ok
-            for (group in cpusetGroups) {
-                if (!cpu.setA55CpuSet(group, oldCpuSets[group] ?: "")) ok = false
+            for ((group, value) in oldCpuSets) {
+                if (!cpu.setA55CpuSet(group, value)) ok = false
             }
-            // Bring previously-online cores up before attempting to offline others.
-            for (core in 0..7) if (oldOnline[core] && !cpu.getCoreOnlineState(core)) {
+            for (core in 0..7) if (writableOnline[core] && oldOnline[core] &&
+                !cpu.getCoreOnlineState(core)) {
                 if (!cpu.setA55CoreOnlineState(core, true)) ok = false
             }
-            for (core in 0..7) if (!oldOnline[core] && cpu.getCoreOnlineState(core)) {
+            for (core in 0..7) if (writableOnline[core] && !oldOnline[core] &&
+                cpu.getCoreOnlineState(core)) {
                 if (!cpu.setA55CoreOnlineState(core, false)) ok = false
             }
             return ok
         }
 
-        // First establish the requested online set; CPU0 and CPU4 remain online.
-        for (core in 0..7) {
-            if (targetOnline[core] && !cpu.getCoreOnlineState(core) &&
-                !cpu.setA55CoreOnlineState(core, true)) {
-                Log.e("Scene4-A55", "Unable to online cpu" + core)
-                rollbackCpuAndPlatform()
-                return false
-            }
-        }
-        for (core in 0..7) {
-            if (!targetOnline[core] && cpu.getCoreOnlineState(core) &&
-                !cpu.setA55CoreOnlineState(core, false)) {
-                Log.e("Scene4-A55", "Unable to offline cpu" + core)
-                rollbackCpuAndPlatform()
-                return false
-            }
-        }
-
-        for ((group, mask) in targetCpuSets) {
-            if (!cpu.setA55CpuSet(group, mask)) {
-                Log.e("Scene4-A55", "cpuset read-back failed: " + group)
-                rollbackCpuAndPlatform()
-                return false
-            }
-        }
-
-        val cpuCommands = cpu.buildShell(targetCpu)
-        if (cpuCommands.isEmpty()) {
-            rollbackCpuAndPlatform()
+        for (core in 0..7) if (writableOnline[core] && targetOnline[core] &&
+            !cpu.getCoreOnlineState(core) && !cpu.setA55CoreOnlineState(core, true)) {
+            rollbackPlatform()
             return false
         }
-        val cpuOutput = KeepShellPublic.doCmdSync(cpuCommands.joinToString("\n"))
-        if (cpuOutput == "error" || !cpu.verifyA55CpuProfile(targetCpu)) {
-            val restored = rollbackCpuAndPlatform()
-            Log.e("Scene4-A55", "CPU mode failed read-back; rollback=$restored")
+        for (core in 0..7) if (writableOnline[core] && !targetOnline[core] &&
+            cpu.getCoreOnlineState(core) && !cpu.setA55CoreOnlineState(core, false)) {
+            rollbackPlatform()
+            return false
+        }
+        for ((group, mask) in targetCpuSets) if (!cpu.setA55CpuSet(group, mask)) {
+            Log.e("Scene4-A55", "cpuset read-back failed: " + group)
+            rollbackPlatform()
             return false
         }
 
-        val gpuMin = choose(GpuUtils.getAvailableFreqs(), 0, true) ?: run {
-            rollbackCpuAndPlatform()
+        val commands = cpu.buildShell(targetCpu)
+        if (commands.isEmpty()) {
+            rollbackPlatform()
             return false
         }
-        val gpuMax = choose(GpuUtils.getAvailableFreqs(), 100, false) ?: run {
-            rollbackCpuAndPlatform()
+        val output = KeepShellPublic.doCmdSync(commands.joinToString("\n"))
+        if (output == "error" || !cpu.verifyA55CpuProfile(targetCpu)) {
+            val restored = rollbackPlatform()
+            Log.e("Scene4-A55", "CPU profile read-back failed; rollback=" + restored)
             return false
         }
-        val gpuGovernor = if (source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE) "conservative" else "interactive"
-        val allowedGpuGovernor = GpuUtils.getGovernors().firstOrNull { it == gpuGovernor }
-            ?: GpuUtils.getGovernors().firstOrNull { it == "conservative" }
-            ?: GpuUtils.getGovernors().firstOrNull { it == "static" }
-            ?: run {
-                rollbackCpuAndPlatform()
-                return false
-            }
 
-        if (!applyGpu(gpuMin, gpuMax, allowedGpuGovernor)) {
-            val restoredCpu = rollbackCpuAndPlatform()
+        // Original Exynos5 base scripts set Mali min_clock=100MHz/max_clock=806MHz.
+        // Convert to kHz and select the nearest available Xclipse operating points.
+        val gpuFreqs = GpuUtils.getAvailableFreqs()
+        val gpuMin = chooseFrequency(gpuFreqs, 100000L, true)
+        val gpuMax = chooseFrequency(gpuFreqs, 806000L, false)
+        val gpuGovernor = chooseGpuGovernor(GpuUtils.getGovernors())
+        if (gpuMin == null || gpuMax == null || gpuGovernor == null) {
+            rollbackPlatform()
+            return false
+        }
+        if (!applyGpu(gpuMin, gpuMax, gpuGovernor)) {
+            val restored = rollbackPlatform()
             restoreGpu(oldGpuMin, oldGpuMax, oldGpuGovernor)
-            Log.e("Scene4-A55", "GPU mode failed; CPU/platform rollback=$restoredCpu")
+            Log.e("Scene4-A55", "GPU profile failed; rollback=" + restored)
             return false
         }
         return true

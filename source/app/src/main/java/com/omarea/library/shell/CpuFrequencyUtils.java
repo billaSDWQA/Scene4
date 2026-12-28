@@ -557,10 +557,21 @@ public class CpuFrequencyUtils {
 
     private boolean isA55CpuSetGroup(String group) {
         return "system-background".equals(group) || "background".equals(group) ||
-                "foreground".equals(group) || "top-app".equals(group) ||
-                "dexopt".equals(group) || "midground".equals(group) ||
-                "foreground_window".equals(group) || "sf".equals(group) ||
-                "camera-daemon".equals(group) || "restricted".equals(group);
+                "foreground".equals(group) || "foreground/boost".equals(group) ||
+                "top-app".equals(group) || "dex2oat".equals(group);
+    }
+
+    /** Return only the original Scene cpuset groups present on this kernel. */
+    public ArrayList<String> getA55CpuSetGroups() {
+        ArrayList<String> groups = new ArrayList<>();
+        if (!isSamsungA55Device()) return groups;
+        String[] known = {"system-background", "background", "foreground/boost",
+                "foreground", "top-app", "dex2oat"};
+        for (String group : known) {
+            if (isA55CpuSetGroup(group) &&
+                    new File("/dev/cpuset/" + group + "/cpus").isFile()) groups.add(group);
+        }
+        return groups;
     }
 
     public String getA55CpuSet(String group) {
