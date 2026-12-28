@@ -1,6 +1,8 @@
 package com.omarea.vtools.activities
 
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import com.omarea.vtools.services.A55PerformanceService
 import android.widget.Button
@@ -22,6 +24,22 @@ class ActivityA55Hardware : ActivityBase() {
     private lateinit var statusView: TextView
     private lateinit var reportView: TextView
     private lateinit var refreshButton: Button
+    private lateinit var controllerStatus: TextView
+    private val statusHandler = Handler(Looper.getMainLooper())
+    private val statusPoll = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            val prefs = getSharedPreferences(A55PerformanceService.PREFS, MODE_PRIVATE)
+            val mode = prefs.getString(A55PerformanceService.KEY_MODE, null)
+            val status = prefs.getString(A55PerformanceService.KEY_STATUS, null)
+            controllerStatus.text = when (mode) {
+                A55PerformanceService.MODE_AGGRESSIVE -> "模式：激進\n" + (status ?: "等待控制器回報")
+                A55PerformanceService.MODE_POWER_SAVE -> "模式：省電\n" + (status ?: "等待控制器回報")
+                else -> "調度狀態：尚未啟動"
+            }
+            statusHandler.postDelayed(this, 2500L)
+        }
+    }
     private val backend = A55HardwareBackend()
     @Volatile private var loading = false
 
@@ -33,6 +51,8 @@ class ActivityA55Hardware : ActivityBase() {
 
         statusView = findViewById(R.id.a55_hardware_status)
         reportView = findViewById(R.id.a55_hardware_report)
+        controllerStatus = findViewById(R.id.a55_controller_status)
+        statusHandler.post(statusPoll)
         refreshButton = findViewById(R.id.a55_hardware_refresh)
         refreshButton.setOnClickListener { refreshSnapshot() }
 
@@ -76,6 +96,11 @@ class ActivityA55Hardware : ActivityBase() {
                 reportView.text = report
             }
         }
+    }
+
+    override fun onDestroy() {
+        statusHandler.removeCallbacks(statusPoll)
+        super.onDestroy()
     }
 
     private fun formatSnapshot(snapshot: A55HardwareSnapshot): String {
