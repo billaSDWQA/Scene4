@@ -161,6 +161,22 @@ public class CpuFrequencyUtils {
         String policy = getA55PolicyPath(cluster);
         if (policy.isEmpty() || value == null) return;
         if (frequency ? !value.matches("[0-9]{1,12}") : !value.matches("[A-Za-z0-9_-]{1,40}")) return;
+        if (frequency) {
+            try {
+                long requested = Long.parseLong(value);
+                String opposite = node.equals("scaling_min_freq")
+                        ? KernelProrp.INSTANCE.getProp(policy + "/scaling_max_freq").trim()
+                        : KernelProrp.INSTANCE.getProp(policy + "/scaling_min_freq").trim();
+                long bound = Long.parseLong(opposite);
+                if ((node.equals("scaling_min_freq") && requested > bound) ||
+                        (node.equals("scaling_max_freq") && requested < bound)) {
+                    android.util.Log.w("Scene4-A55", "CPU frequency limit rejected: " + node);
+                    return;
+                }
+            } catch (NumberFormatException ignored) {
+                return;
+            }
+        }
         String allowNode = frequency ? "scaling_available_frequencies" : "scaling_available_governors";
         String command = buildA55PolicyWrite(policy, node, value, allowNode);
         String result = KeepShellPublic.INSTANCE.doCmdSync(command);
