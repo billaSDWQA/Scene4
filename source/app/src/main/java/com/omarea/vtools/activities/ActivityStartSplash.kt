@@ -19,6 +19,7 @@ import androidx.core.content.PermissionChecker
 import com.omarea.Scene
 import com.omarea.common.ui.DialogHelper
 import com.omarea.common.ui.ThemeMode
+import com.omarea.library.permissions.GeneralPermissions
 import com.omarea.permissions.Busybox
 import com.omarea.permissions.CheckRootStatus
 import com.omarea.permissions.WriteSettings
@@ -160,7 +161,7 @@ class ActivityStartSplash : Activity() {
      */
     private fun checkFileWrite(next: Runnable) {
         Thread {
-            CheckRootStatus.grantPermission(this)
+            GeneralPermissions(this).grantPermissions()
             if (!(checkPermission(Manifest.permission.READ_EXTERNAL_STORAGE) && checkPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE))) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     ActivityCompat.requestPermissions(

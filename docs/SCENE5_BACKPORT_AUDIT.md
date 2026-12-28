@@ -88,3 +88,26 @@ The import workflow has been corrected to:
 - skip the commit cleanly when there is nothing new to add.
 
 The source import is considered complete only after a fresh tree comparison reports no missing or extra paths. A successful workflow run alone is not sufficient proof of a complete import.
+
+
+## 8. Selective Scene5 backport — first implementation batch
+
+**Implementation branch:** `feature/scene5-selective-backport`
+
+The following Scene5 additions are now staged on the feature branch:
+
+- Added `GeneralPermissions.kt` from the official `scene5` source.
+- Updated only the permission-service call in `ActivityStartSplash.kt` to call `GeneralPermissions.grantPermissions()`.
+- Kept the Scene4 `CheckRootStatus.grantPermission(Context)` entry point intact for compatibility with any other callers or extensions.
+- Kept the Scene4 background-thread permission flow. The Scene5 splash implementation moves this work to `Dispatchers.Main`, while the permission service performs synchronous shell commands; this port deliberately keeps those shell calls off the UI thread.
+- Added Scene5's `ResourceStringResolver.kt` and `ShellTranslation.kt`.
+- Added an overload `KeepShell.doCmdSync(String, ShellTranslation)`; the original `doCmdSync(String)` signature and shell process implementation are unchanged.
+
+Not included in this batch:
+
+- No wholesale Scene5 merge.
+- No changes to root acquisition, SELinux, or the original root prompt.
+- No A55 sysfs writes or assumptions about current writability.
+- No Scene5 hardware UI or cache behavior copied yet.
+
+Validation still required: cloud Android build and runtime checks on an actual rooted device. This branch is not yet merged into `main`.
