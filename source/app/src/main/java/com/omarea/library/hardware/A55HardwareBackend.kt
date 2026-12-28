@@ -282,9 +282,462 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             done
 
             for zone in /sys/class/thermal/thermal_zone*; do
-                [ -d "${'$'}zone" ] || continue
-                probe_node "${'$'}zone/type"
-                probe_node "${'$'}zone/temp"
+                [ -d "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}zone" ] || continue
+                probe_node "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}zone/type"
+                probe_node "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}zone/temp"
+                for trip_temp in "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}zone"/trip_point_*_temp; do
+                    [ -r "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}trip_temp" ] || continue
+                    probe_node "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}trip_temp"
+                    probe_node "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}{trip_temp%_temp}_type"
+                done
+            done
+
+            # Read cooling state for diagnostics; never write cooling-device nodes.
+            for cooling in /sys/class/thermal/cooling_device*; do
+                [ -d "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}cooling" ] || continue
+                probe_node "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}cooling/type"
+                probe_node "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}cooling/cur_state"
+                probe_node "${'
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
+            probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
+
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            printf '__NODE_BEGIN__/proc/device-tree/memory/ddr_device_type (hex)\n'
+            if [ -e '/proc/device-tree/memory/ddr_device_type' ]; then
+                printf '__NODE_EXISTS__1\n'
+                [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
+                [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
+                printf '__NODE_VALUE_BEGIN__\n'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
+                printf '__NODE_VALUE_END__\n'
+            fi
+            printf '__NODE_END__\n'
+
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}cooling/max_state"
             done
 
             probe_node /sys/devices/system/cpu/online
