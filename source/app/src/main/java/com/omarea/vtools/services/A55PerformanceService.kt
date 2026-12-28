@@ -243,10 +243,17 @@ class A55PerformanceService : Service() {
             val restored = synchronized(A55ControllerLock.lock) {
                 A55PerformanceController(app).restoreBaseline()
             }
+            if (!restored) {
+                // Keep a retrying restore worker alive; never hand the same nodes
+                // to the static Scene writer while rollback is incomplete.
+                app.startService(Intent(app, A55PerformanceService::class.java).setAction(ACTION_STOP))
+                return false
+            }
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_STATUS, "Adaptive controller stopped; baseline restored")
                 .remove(KEY_MODE).apply()
             app.stopService(Intent(app, A55PerformanceService::class.java))
-            return restored
+            return true
         }
 
         fun stop(context: Context) {
