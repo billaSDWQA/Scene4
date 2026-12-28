@@ -98,53 +98,88 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
     }
 
     private fun hasProbeEnvelope(output: String): Boolean {
+        var beginCount = 0
+        var endCount = 0
         var sawBegin = false
-            output.replace("\r", "").lineSequence().forEach { line ->
-            if (line == "__A55_PROBE_BEGIN__") {
-                sawBegin = true
-            } else if (sawBegin && line == "__A55_PROBE_END__") {
-                return true
+        var sawEnd = false
+        output.replace("\r", "").lineSequence().forEach { line ->
+            when (line) {
+                "__A55_PROBE_BEGIN__" -> {
+                    beginCount++
+                    if (sawBegin || sawEnd) return false
+                    sawBegin = true
+                }
+                "__A55_PROBE_END__" -> {
+                    endCount++
+                    if (!sawBegin || sawEnd) return false
+                    sawEnd = true
+                }
             }
         }
-        return false
+        return beginCount == 1 && endCount == 1 && sawBegin && sawEnd
     }
 
     private fun parseCpuLoads(output: String): List<CpuLoadReading> {
         fun parseBlock(begin: String, end: String): Map<String, List<Long>> {
             val result = LinkedHashMap<String, List<Long>>()
             var inBlock = false
+            var invalid = false
             output.replace("\r", "").lineSequence().forEach { line ->
                 when {
-                    line == begin -> inBlock = true
-                    line == end -> inBlock = false
+                    line == begin -> {
+                        if (inBlock) invalid = true
+                        inBlock = true
+                    }
+                    line == end -> {
+                        if (!inBlock) invalid = true
+                        inBlock = false
+                    }
                     inBlock && line.startsWith("__CPU_STAT_DATA__") -> {
                         val statLine = line.removePrefix("__CPU_STAT_DATA__").trim()
                         val fields = statLine.split(Regex("\\s+"))
-                        if (fields.size >= 5 && fields[0].matches(Regex("cpu[0-9]*"))) {
-                            val values = fields.drop(1).mapNotNull { it.toLongOrNull() }
-                            if (values.size >= 4) result[fields[0]] = values
+                        val core = fields.firstOrNull() ?: ""
+                        val coreValid = core == "cpu" ||
+                                (core.matches(Regex("cpu[0-9]{1,3}")) &&
+                                        (core.removePrefix("cpu").toIntOrNull() ?: 256) <= 255)
+                        if (!coreValid || fields.size !in 5..11 || result.containsKey(core)) {
+                            invalid = true
+                        } else {
+                            val values = fields.drop(1).map { it.toLongOrNull() }
+                            if (values.any { it == null || it < 0L }) {
+                                invalid = true
+                            } else {
+                                result[core] = values.filterNotNull()
+                            }
                         }
                     }
                 }
             }
+            if (inBlock || invalid) return emptyMap()
             return result
         }
 
         val before = parseBlock("__CPU_STAT_FIRST_BEGIN__", "__CPU_STAT_FIRST_END__")
         val after = parseBlock("__CPU_STAT_SECOND_BEGIN__", "__CPU_STAT_SECOND_END__")
+        if (before.isEmpty() || after.isEmpty()) return emptyList()
         val result = ArrayList<CpuLoadReading>()
 
         after.forEach { (core, end) ->
             val start = before[core] ?: return@forEach
-            val count = minOf(start.size, end.size, 8)
-            if (count < 4) return@forEach
-            val totalDelta = end.take(count).sum() - start.take(count).sum()
-            val idleDelta = (end[3] + (end.getOrNull(4) ?: 0L)) -
-                    (start[3] + (start.getOrNull(4) ?: 0L))
-            if (totalDelta > 0L && idleDelta >= 0L) {
-                val busy = (totalDelta - idleDelta).coerceIn(0L, totalDelta)
-                result.add(CpuLoadReading(core, (busy.toDouble() * 100.0 / totalDelta).coerceIn(0.0, 100.0)))
+            if (start.size != end.size || start.size < 4) return@forEach
+            var totalDelta = 0L
+            for (index in start.indices) {
+                if (end[index] < start[index]) return@forEach
+                val delta = end[index] - start[index]
+                if (delta > Long.MAX_VALUE - totalDelta) return@forEach
+                totalDelta += delta
             }
+            val idleDelta = end[3] - start[3]
+            val ioWaitDelta = if (start.size > 4) end[4] - start[4] else 0L
+            if (ioWaitDelta > Long.MAX_VALUE - idleDelta) return@forEach
+            val totalIdleDelta = idleDelta + ioWaitDelta
+            if (totalDelta <= 0L || totalIdleDelta < 0L || totalIdleDelta > totalDelta) return@forEach
+            val busy = totalDelta - totalIdleDelta
+            result.add(CpuLoadReading(core, busy.toDouble() * 100.0 / totalDelta))
         }
         return result.sortedWith(compareBy<CpuLoadReading> {
             if (it.core == "cpu") -1 else it.core.removePrefix("cpu").toIntOrNull() ?: Int.MAX_VALUE
