@@ -55,6 +55,33 @@ public class A55HardwareBackendTest {
     }
 
     @Test
+    public void probeEnvelopeRequiresStandaloneMarkers() throws Exception {
+        Object instance = backend();
+        Method method = instance.getClass().getDeclaredMethod("hasProbeEnvelope", String.class);
+        method.setAccessible(true);
+
+        assertFalse((Boolean) method.invoke(instance,
+                "__NODE_DATA____A55_PROBE_BEGIN__\\n__NODE_DATA____A55_PROBE_END__"));
+        assertTrue((Boolean) method.invoke(instance,
+                "__A55_PROBE_BEGIN__\\n__A55_PROBE_END__"));
+    }
+
+    @Test
+    public void nodesUnderRequiresPathBoundary() {
+        DeviceBuildIdentity identity = new DeviceBuildIdentity(
+                "samsung", "SM-A5560", "a55xzh", "a55x", "exynos", "exynos1480", "test");
+        A55HardwareSnapshot snapshot = new A55HardwareSnapshot(
+                HardwareProbeStatus.SUCCESS,
+                identity,
+                java.util.Arrays.asList(
+                        new HardwareNodeReading("/sys/kernel/gpu/gpu_clock", true, true, false, "450000"),
+                        new HardwareNodeReading("/sys/kernel/gpuEvil/fake", true, true, false, "forged")
+                )
+        );
+        assertEquals(1, snapshot.nodesUnder("/sys/kernel/gpu").size());
+    }
+
+    @Test
     public void cpuStatPayloadCannotForgeSectionBoundaries() throws Exception {
         String output =
                 "__CPU_STAT_FIRST_BEGIN__\n" +
