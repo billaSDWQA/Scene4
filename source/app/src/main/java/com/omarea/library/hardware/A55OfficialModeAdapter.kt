@@ -54,10 +54,15 @@ object A55OfficialModeAdapter {
             .firstOrNull { candidate -> values.any { it.trim() == candidate } }
     }
 
-    private fun chooseGpuGovernor(values: Array<String>): String? {
-        // Both official base scripts use a demand-driven Mali policy.
-        return listOf("interactive", "conservative", "profiler", "static")
-            .firstOrNull { candidate -> values.any { it.trim() == candidate } }
+    private fun chooseGpuGovernor(values: Array<String>, mode: String, source: String): String? {
+        // Power-save/conservative modes use the lower-power governor; higher
+        // Scene modes use Xclipse interactive scaling when the driver exposes it.
+        val preference = if (mode == "powersave" || source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE) {
+            listOf("conservative", "interactive", "profiler", "static")
+        } else {
+            listOf("interactive", "conservative", "profiler", "static")
+        }
+        return preference.firstOrNull { candidate -> values.any { it.trim() == candidate } }
     }
 
     fun isSupported(): Boolean {
@@ -173,12 +178,19 @@ object A55OfficialModeAdapter {
             return false
         }
 
-        // Original Exynos5 base scripts set Mali min_clock=100MHz/max_clock=806MHz.
-        // Convert to kHz and select the nearest available Xclipse operating points.
+        // Convert the original Mali ceiling into four progressively higher
+        // Xclipse operating envelopes; fast reaches the live 1.3GHz top point.
+        val gpuMaxTarget = when (mode) {
+            "powersave" -> 806000L
+            "balance" -> if (source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE) 900000L else 1000000L
+            "performance" -> 1150000L
+            "fast" -> 1300000L
+            else -> 806000L
+        }
         val gpuFreqs = GpuUtils.getAvailableFreqs()
         val gpuMin = chooseFrequency(gpuFreqs, 100000L, true)
-        val gpuMax = chooseFrequency(gpuFreqs, 806000L, false)
-        val gpuGovernor = chooseGpuGovernor(GpuUtils.getGovernors())
+        val gpuMax = chooseFrequency(gpuFreqs, gpuMaxTarget, false)
+        val gpuGovernor = chooseGpuGovernor(GpuUtils.getGovernors(), mode, source)
         if (gpuMin == null || gpuMax == null || gpuGovernor == null) {
             rollbackPlatform()
             return false
