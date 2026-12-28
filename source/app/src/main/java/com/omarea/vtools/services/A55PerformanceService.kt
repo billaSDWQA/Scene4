@@ -16,6 +16,10 @@ import com.omarea.library.hardware.A55PerformanceController
 import com.omarea.library.shell.CpuFrequencyUtils
 import com.omarea.vtools.R
 
+private object A55ControllerLock {
+    val lock = Any()
+}
+
 /**
  * Keeps the A55 adaptive policy alive while the user has selected a mode.
  * The original kernel thermal framework is never disabled or modified.
@@ -39,6 +43,8 @@ class A55PerformanceService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStartId = startId
         if (intent?.action == ACTION_STOP) {
+            getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, false).commit()
             running = false
             stopStartId = startId
             startForeground(NOTIFICATION_ID, notification("正在還原啟動前硬體參數…"))
@@ -46,12 +52,17 @@ class A55PerformanceService : Service() {
             handler?.removeCallbacks(tick)
             handler?.removeCallbacks(restoreTask)
             handler?.post(restoreTask)
-            return START_STICKY
+            return START_NOT_STICKY
         }
 
+        val preferences = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (!preferences.getBoolean(KEY_ENABLED, false)) {
+            running = false
+            stopSelfResult(startId)
+            return START_NOT_STICKY
+        }
         val requested = intent?.getStringExtra(EXTRA_MODE)
-        val persisted = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_MODE, MODE_POWER_SAVE)
+        val persisted = preferences.getString(KEY_MODE, MODE_POWER_SAVE)
         mode = when (requested ?: persisted) {
             MODE_BALANCED -> A55PerformanceController.Mode.BALANCED
             MODE_PERFORMANCE -> A55PerformanceController.Mode.PERFORMANCE
@@ -71,8 +82,15 @@ class A55PerformanceService : Service() {
     private val tick = object : Runnable {
         override fun run() {
             if (!running) return
+            if (!getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)) {
+                running = false
+                handler?.removeCallbacks(this)
+                return
+            }
             try {
-                val result = controller.applyMode(mode)
+                val result = synchronized(A55ControllerLock.lock) {
+                    controller.applyMode(mode)
+                }
                 val temp = result.hottestC?.let { String.format(java.util.Locale.US, "%.1f°C", it) } ?: "N/A"
                 val load = result.cpuLoad?.let { String.format(java.util.Locale.US, "%.0f%%", it) } ?: "N/A"
                 val cpuUtils = CpuFrequencyUtils()
@@ -95,6 +113,8 @@ class A55PerformanceService : Service() {
                 if (!result.ok) {
                     // A failed write/read-back must not be retried as a fresh tuning
                     // cycle. Stop applying profiles and retry restoration instead.
+                    getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                        .putBoolean(KEY_ENABLED, false).commit()
                     running = false
                     stopStartId = lastStartId
                     handler?.removeCallbacks(this)
@@ -102,6 +122,8 @@ class A55PerformanceService : Service() {
                     return
                 }
             } catch (ex: Exception) {
+                getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putBoolean(KEY_ENABLED, false).commit()
                 running = false
                 stopStartId = lastStartId
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -123,10 +145,15 @@ class A55PerformanceService : Service() {
 
     private val restoreTask = object : Runnable {
         override fun run() {
-            val restored = try { controller.restoreBaseline() } catch (_: Exception) { false }
+            val restored = try {
+                synchronized(A55ControllerLock.lock) {
+                    controller.restoreBaseline()
+                }
+            } catch (_: Exception) { false }
             if (restored) {
                 getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString(KEY_STATUS, "已停止；啟動前 CPU/GPU 參數已還原")
+                    .putBoolean(KEY_ENABLED, false)
                     .remove(KEY_MODE)
                     .apply()
                 mainHandler.post {
@@ -183,6 +210,7 @@ class A55PerformanceService : Service() {
         const val PREFS = "a55_adaptive_service"
         const val KEY_STATUS = "status"
         const val KEY_MODE = "mode"
+        const val KEY_ENABLED = "enabled"
 
         fun start(context: Context, mode: A55PerformanceController.Mode) {
             val value = when (mode) {
@@ -191,10 +219,15 @@ class A55PerformanceService : Service() {
                 A55PerformanceController.Mode.PERFORMANCE -> MODE_PERFORMANCE
                 A55PerformanceController.Mode.AGGRESSIVE -> MODE_AGGRESSIVE
             }
-            val intent = Intent(context, A55PerformanceService::class.java)
+            val app = context.applicationContext
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, true)
+                .putString(KEY_MODE, value)
+                .commit()
+            val intent = Intent(app, A55PerformanceService::class.java)
                 .putExtra(EXTRA_MODE, value)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
-            else context.startService(intent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(intent)
+            else app.startService(intent)
         }
 
         fun start(context: Context, aggressive: Boolean) {
@@ -202,8 +235,22 @@ class A55PerformanceService : Service() {
                 else A55PerformanceController.Mode.POWER_SAVE)
         }
 
+        /** Stop the adaptive writer and synchronously restore its saved baseline. */
+        fun stopAndRestore(context: Context): Boolean {
+            val app = context.applicationContext
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_ENABLED, false).commit()
+            val restored = synchronized(A55ControllerLock.lock) {
+                A55PerformanceController(app).restoreBaseline()
+            }
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(KEY_MODE).apply()
+            app.stopService(Intent(app, A55PerformanceService::class.java))
+            return restored
+        }
+
         fun stop(context: Context) {
-            context.startService(Intent(context, A55PerformanceService::class.java).setAction(ACTION_STOP))
+            stopAndRestore(context)
         }
     }
 }
