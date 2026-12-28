@@ -223,7 +223,7 @@ open class ModeSwitcher {
                 SOURCE_SCENE_CUSTOM -> {
                     val cpuConfigStorage = CpuConfigStorage(Scene.context)
                     if (cpuConfigStorage.exists(mode)) {
-                        if (cpuConfigStorage.applyCpuConfigVerified(Scene.context, mode)) {
+                        if (cpuConfigStorage.applyCpuConfigVerified(mode)) {
                             setCurrentPowercfg(mode)
                         } else {
                             Log.w("Scene-A55", "Structured A55 profile failed live read-back verification: $mode")
