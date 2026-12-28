@@ -246,7 +246,9 @@ class A55PerformanceService : Service() {
             if (!restored) {
                 // Keep a retrying restore worker alive; never hand the same nodes
                 // to the static Scene writer while rollback is incomplete.
-                app.startService(Intent(app, A55PerformanceService::class.java).setAction(ACTION_STOP))
+                val retryIntent = Intent(app, A55PerformanceService::class.java).setAction(ACTION_STOP)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(retryIntent)
+                else app.startService(retryIntent)
                 return false
             }
             app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
