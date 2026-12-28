@@ -50,7 +50,9 @@ class A55PerformanceService : Service() {
         }
 
         val requested = intent?.getStringExtra(EXTRA_MODE)
-        mode = when (requested) {
+        val persisted = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_MODE, MODE_POWER_SAVE)
+        mode = when (requested ?: persisted) {
             MODE_BALANCED -> A55PerformanceController.Mode.BALANCED
             MODE_PERFORMANCE -> A55PerformanceController.Mode.PERFORMANCE
             MODE_AGGRESSIVE -> A55PerformanceController.Mode.AGGRESSIVE
