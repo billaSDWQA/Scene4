@@ -51,9 +51,7 @@ jobs:
           SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
           "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --install \
             "platforms;android-30" \
-            "build-tools;29.0.2" \
-            "ndk;23.1.7779620" \
-            "cmake;3.10.2.4988404"
+            "build-tools;29.0.2"
 
       - name: Switch to Java 8 for the legacy Android Gradle plugin
         uses: actions/setup-java@v4
