@@ -122,6 +122,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
     private fun parseCpuLoads(output: String): List<CpuLoadReading> {
         fun parseBlock(begin: String, end: String): Map<String, List<Long>> {
             val result = LinkedHashMap<String, List<Long>>()
+            val invalidCores = HashSet<String>()
             var inBlock = false
             var invalid = false
             output.replace("\r", "").lineSequence().forEach { line ->
@@ -141,14 +142,15 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
                         val coreValid = core == "cpu" ||
                                 (core.matches(Regex("cpu[0-9]{1,3}")) &&
                                         (core.removePrefix("cpu").toIntOrNull() ?: 256) <= 255)
-                        if (!coreValid || fields.size !in 5..11 || result.containsKey(core)) {
-                            invalid = true
-                        } else {
+                        if (coreValid && fields.size in 5..11 && !invalidCores.contains(core)) {
                             val values = fields.drop(1).map { it.toLongOrNull() }
-                            if (values.any { it == null || it < 0L }) {
-                                invalid = true
-                            } else {
-                                result[core] = values.filterNotNull()
+                            if (values.all { it != null && it >= 0L }) {
+                                if (result.containsKey(core)) {
+                                    result.remove(core)
+                                    invalidCores.add(core)
+                                } else {
+                                    result[core] = values.filterNotNull()
+                                }
                             }
                         }
                     }
