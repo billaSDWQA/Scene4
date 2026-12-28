@@ -26,8 +26,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+      # Use an isolated SDK: the runner's preinstalled preview packages expose
+      # metadata (e.g. revision 37.1) that the project's legacy AGP 4.1 parser
+      # cannot read.
+      ANDROID_HOME: ${{ runner.temp }}/scene4-android-sdk
+      ANDROID_SDK_ROOT: ${{ runner.temp }}/scene4-android-sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -40,11 +43,15 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: |
-          for i in $(seq 1 100); do printf 'y\n'; done | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses
+          SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
+          mkdir -p "$ANDROID_SDK_ROOT/cmdline-tools"
+          cp -a /usr/local/lib/android/sdk/cmdline-tools/latest "$ANDROID_SDK_ROOT/cmdline-tools/latest"
+          for i in $(seq 1 100); do printf 'y\n'; done | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses
 
       - name: Install required Android components
         run: |
-          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
+          SDKMANAGER="/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager"
+          "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --install \
             "platforms;android-30" \
             "build-tools;29.0.2" \
             "ndk;23.1.7779620" \
