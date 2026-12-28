@@ -118,15 +118,20 @@ public class CpuFrequencyUtils {
         ArrayList<String[]> clusters = getClusterInfo();
         if (cluster >= clusters.size()) return "";
         HashSet<String> expected = new HashSet<>(Arrays.asList(clusters.get(cluster)));
+        String matchedPolicy = "";
         for (File policy : getA55PolicyDirectories()) {
             String related = KernelProrp.INSTANCE.getProp(
                     policy.getAbsolutePath() + "/related_cpus").trim();
             String[] normalized = A55PolicySafety.parseCpuList(related);
             if (normalized.length == 0) continue;
             HashSet<String> actual = new HashSet<>(Arrays.asList(normalized));
-            if (expected.equals(actual)) return policy.getAbsolutePath();
+            if (expected.equals(actual)) {
+                // Duplicate policy mappings are ambiguous; never select the first.
+                if (!matchedPolicy.isEmpty()) return "";
+                matchedPolicy = policy.getAbsolutePath();
+            }
         }
-        return "";
+        return matchedPolicy;
     }
 
     private String readA55PolicyValue(Integer cluster, String node) {
@@ -544,6 +549,7 @@ public class CpuFrequencyUtils {
             if (cpuClusterInfo == null || cpuClusterInfo.isEmpty()) {
                 File[] policies = getA55PolicyDirectories();
                 ArrayList<String[]> discovered = new ArrayList<>();
+                HashSet<String> seenCpus = new HashSet<>();
                 boolean complete = policies.length > 0;
                 for (File policy : policies) {
                     String related = KernelProrp.INSTANCE.getProp(
@@ -553,6 +559,14 @@ public class CpuFrequencyUtils {
                         complete = false;
                         break;
                     }
+                    for (String cpu : normalized) {
+                        if (!seenCpus.add(cpu)) {
+                            // One CPU cannot belong to two distinct policies.
+                            complete = false;
+                            break;
+                        }
+                    }
+                    if (!complete) break;
                     discovered.add(normalized);
                 }
                 // A partial topology could map saved cluster indices to the wrong
