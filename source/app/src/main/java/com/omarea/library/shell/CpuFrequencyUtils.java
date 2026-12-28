@@ -242,6 +242,7 @@ public class CpuFrequencyUtils {
     }
 
     public HashMap<String, String> getCurrentScalingGovernorParams(Integer cluster) {
+        if (isSamsungA55Device()) return null;
         if (cluster >= getClusterInfo().size()) {
             return null;
         }
@@ -251,6 +252,7 @@ public class CpuFrequencyUtils {
     }
 
     public HashMap<String, String> getCoregGovernorParams(Integer cluster) {
+        if (isSamsungA55Device()) return null;
         String cpu = "cpu" + cluster;
         String governor = getCurrentScalingGovernor(cpu);
         return new FileValueMap().mapFileValue(cpu_dir.replace("cpu0", cpu) + "cpufreq/" + governor);
