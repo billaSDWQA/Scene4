@@ -161,6 +161,13 @@ class A55PerformanceController(context: Context) {
         }
         var ok = true
         val lines = raw.split('\n')
+        val cpuLines = lines.filter { it.startsWith("CPU|") }
+        val gpuLine = lines.firstOrNull { it.startsWith("GPU|") }
+        if (cpuLines.size != cpu.clusterInfo.size || gpuLine == null ||
+            cpuLines.any { it.split('|').size != 5 } || gpuLine.split('|').size != 4) {
+            // An incomplete snapshot must never be treated as a successful restore.
+            return false
+        }
         lines.forEach { line ->
             val p = line.split('|')
             if (p.size != 5 || p[0] != "CPU") return@forEach
@@ -216,6 +223,9 @@ class A55PerformanceController(context: Context) {
                     if (!GpuUtils.setA55MaxFreq(oldMax.toString()) && GpuUtils.getMaxFreq().trim() != oldMax.toString()) ok = false
                     if (!GpuUtils.setA55MinFreq(oldMin.toString()) && GpuUtils.getMinFreq().trim() != oldMin.toString()) ok = false
                 }
+                if (GpuUtils.getMinFreq().trim().toLongOrNull() != oldMin ||
+                    GpuUtils.getMaxFreq().trim().toLongOrNull() != oldMax ||
+                    GpuUtils.getGovernor().trim() != gpu[3]) ok = false
             }
         }
         if (ok) {
