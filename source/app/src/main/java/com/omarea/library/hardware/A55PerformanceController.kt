@@ -24,7 +24,8 @@ class A55PerformanceController(context: Context) {
         val cpuLoad: Double?,
         val gpuFrequency: String,
         val memorySummary: String,
-        val message: String
+        val message: String,
+        val gpuLoad: Int? = null
     )
 
     private val app = context.applicationContext
@@ -108,6 +109,7 @@ class A55PerformanceController(context: Context) {
         val load = averageCpuLoad(snapshot)
         val memory = memorySummary(snapshot)
         val gpuFreq = GpuUtils.getGpuFreq().ifBlank { "?" }
+        val gpuLoad = GpuUtils.getGpuLoad().takeIf { it in 0..100 }
 
         val cpuClusters = cpu.clusterInfo
         if (cpuClusters.isEmpty()) {
@@ -164,7 +166,24 @@ class A55PerformanceController(context: Context) {
             val profile = profileFor(mode)
             val modeGpuMax = frequencyAtPercent(gpuTable, profile.gpuMaxPercent, false)
             val gpuMax = thermalCap(gpuTable, modeGpuMax, nextStage)
-            val gpuMin = gpuTable.first()
+            val gpuLoadValue = gpuLoad ?: 0
+            val gpuFloorPercent = when (profile.floorLevel) {
+                1 -> if (gpuLoadValue >= 80) 25 else 0
+                2 -> when {
+                    gpuLoadValue >= 75 -> 50
+                    gpuLoadValue >= 50 -> 30
+                    gpuLoadValue >= 25 -> 15
+                    else -> 0
+                }
+                3 -> when {
+                    gpuLoadValue >= 75 -> 65
+                    gpuLoadValue >= 50 -> 45
+                    gpuLoadValue >= 25 -> 25
+                    else -> 0
+                }
+                else -> 0
+            }
+            val gpuMin = minOf(frequencyAtPercent(gpuTable, gpuFloorPercent, true), gpuMax)
             val gpuGovernors = GpuUtils.getGovernors().toSet()
             val gpuGovernor = profile.gpuGovernors.firstOrNull { it in gpuGovernors }
                 ?: GpuUtils.getGovernor().trim()
@@ -201,7 +220,7 @@ class A55PerformanceController(context: Context) {
                 Mode.BALANCED -> "Balanced adaptive control active (thermal stage $nextStage)"
                 Mode.PERFORMANCE -> "Performance adaptive control active (thermal stage $nextStage)"
                 Mode.AGGRESSIVE -> "Aggressive adaptive control active (thermal stage $nextStage)"
-            })
+            }, gpuLoad)
     }
 
     fun restoreBaseline(): Boolean {
@@ -403,8 +422,8 @@ class A55PerformanceController(context: Context) {
             .takeIf { it.matches(Regex("[0-9a-fA-F-]{20,50}")) }
     } catch (_: Exception) { null }
 
-    private fun result(ok: Boolean, mode: Mode, temp: Double?, load: Double?, gpu: String, memory: String, message: String) =
-        TickResult(ok, mode, temp, load, gpu, memory, message)
+    private fun result(ok: Boolean, mode: Mode, temp: Double?, load: Double?, gpu: String, memory: String, message: String, gpuLoad: Int? = null) =
+        TickResult(ok, mode, temp, load, gpu, memory, message, gpuLoad)
 
     companion object {
         private const val PREFS = "a55_adaptive_controller"
