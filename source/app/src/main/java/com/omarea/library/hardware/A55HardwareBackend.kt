@@ -65,10 +65,16 @@ data class HardwareNodeReading(
     val value: String
 )
 
+data class CpuLoadReading(
+    val core: String,
+    val loadPercent: Double
+)
+
 data class A55HardwareSnapshot(
     val status: HardwareProbeStatus,
     val identity: DeviceBuildIdentity,
-    val nodes: List<HardwareNodeReading> = emptyList()
+    val nodes: List<HardwareNodeReading> = emptyList(),
+    val cpuLoads: List<CpuLoadReading> = emptyList()
 ) {
     fun nodesUnder(prefix: String): List<HardwareNodeReading> {
         return nodes.filter { it.path.startsWith(prefix) }
@@ -119,8 +125,56 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
         return A55HardwareSnapshot(
             status = HardwareProbeStatus.SUCCESS,
             identity = identity,
-            nodes = parseNodeReadings(output)
+            nodes = parseNodeReadings(output),
+            cpuLoads = parseCpuLoads(output)
         )
+    }
+
+    private fun parseCpuLoads(output: String): List<CpuLoadReading> {
+        fun parseBlock(begin: String, end: String): Map<String, List<Long>> {
+            val lines = ArrayList<String>()
+            var inBlock = false
+            output.replace("\r", "").lineSequence().forEach { line ->
+                when {
+                    line == begin -> inBlock = true
+                    line == end -> inBlock = false
+                    inBlock && line.startsWith("cpu") -> lines.add(line)
+                }
+            }
+            val result = LinkedHashMap<String, List<Long>>()
+            lines.forEach { line ->
+                val fields = line.trim().split(Regex("\\s+"))
+                if (fields.size >= 5) {
+                    val values = fields.drop(1).mapNotNull { it.toLongOrNull() }
+                    if (values.size >= 4) result[fields[0]] = values
+                }
+            }
+            return result
+        }
+
+        val first = parseBlock("__CPU_STAT_FIRST_BEGIN__", "__CPU_STAT_FIRST_END__")
+        val second = parseBlock("__CPU_STAT_SECOND_BEGIN__", "__CPU_STAT_SECOND_END__")
+        val result = ArrayList<CpuLoadReading>()
+
+        second.forEach { (core, after) ->
+            val before = first[core] ?: return@forEach
+            val count = minOf(before.size, after.size, 8)
+            if (count < 4) return@forEach
+
+            val totalBefore = before.take(count).sum()
+            val totalAfter = after.take(count).sum()
+            val idleBefore = before[3] + (before.getOrNull(4) ?: 0L)
+            val idleAfter = after[3] + (after.getOrNull(4) ?: 0L)
+            val totalDelta = totalAfter - totalBefore
+            val idleDelta = idleAfter - idleBefore
+
+            if (totalDelta > 0L && idleDelta >= 0L) {
+                val busyDelta = (totalDelta - idleDelta).coerceIn(0L, totalDelta)
+                val percent = busyDelta.toDouble() * 100.0 / totalDelta.toDouble()
+                result.add(CpuLoadReading(core, percent.coerceIn(0.0, 100.0)))
+            }
+        }
+        return result.sortedWith(compareBy<CpuLoadReading> { if (it.core == "cpu") -1 else it.core.removePrefix("cpu").toIntOrNull() ?: Int.MAX_VALUE })
     }
 
     private fun parseNodeReadings(output: String): List<HardwareNodeReading> {
@@ -213,8 +267,19 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
                 probe_node "${'$'}zone/temp"
             done
 
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
             probe_node /proc/meminfo
             probe_node /proc/pressure/memory
+
+            # Two read-only /proc/stat samples provide a 250 ms CPU load estimate.
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_SECOND_END__\n'
 
             printf '__A55_PROBE_END__\n'
         """

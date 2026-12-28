@@ -39,3 +39,12 @@ The writable field means only that the current process's access check reports wr
 - The screen invokes the read-only backend on a background dispatcher and shows the collected Build identity, node paths, values, and read/write access checks.
 - The report text is selectable so it can be copied for later validation.
 - It explicitly reports that a writable access check is not a write test. No controls or tuning actions are exposed.
+
+
+## CPU-load sampling
+
+- The A55 diagnostic probe now samples `/proc/stat` twice, 250 ms apart, using read-only commands.
+- Per-core busy percentage is calculated from counter deltas; idle and iowait are excluded from busy time.
+- The aggregate `cpu` line and each available `cpuN` line are displayed separately.
+- Online/present CPU topology files are also probed rather than assuming a fixed core count.
+- GPU load is explicitly shown as unavailable until a trustworthy Xclipse driver counter and its units are validated. GPU clock and governor candidate nodes remain separate from utilization.
