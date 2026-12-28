@@ -56,7 +56,8 @@ class A55PerformanceController(context: Context) {
             return result(false, mode, hottest, load, gpuFreq, memory, "CPU policy inventory is incomplete")
         }
 
-        val nextStage = updateThermalStage(hottest)
+        val thermalEnvelope = thermalEnvelope(snapshot)
+        val nextStage = updateThermalStage(hottest, thermalEnvelope)
         var failed = false
         for (index in cpuClusters.indices) {
             val freqs = cpu.getAvailableFrequencies(index)
@@ -278,16 +279,29 @@ class A55PerformanceController(context: Context) {
             !prefs.getString(KEY_BASELINE, null).isNullOrBlank()
     }
 
-    private fun updateThermalStage(temp: Double?): Int {
-        if (temp == null) return thermalStage
-        // Conservative software headroom, deliberately below Samsung's passive trips.
-        if (temp >= 70.0) thermalStage = 3
-        else if (temp >= 65.0) thermalStage = maxOf(thermalStage, 2)
-        else if (temp >= 60.0) thermalStage = maxOf(thermalStage, 1)
-        // Hysteresis: require a meaningful cool-down before releasing each stage.
-        if (thermalStage == 3 && temp < 65.0) thermalStage = 2
-        if (thermalStage == 2 && temp < 60.0) thermalStage = 1
-        if (thermalStage == 1 && temp < 55.0) thermalStage = 0
+    private fun thermalEnvelope(snapshot: A55HardwareSnapshot): A55ThermalEnvelope {
+        val nodes = snapshot.nodes.associateBy { it.path }
+        val passiveTrips = snapshot.nodes.asSequence()
+            .filter { it.path.startsWith("/sys/class/thermal/thermal_zone") &&
+                it.path.contains("/trip_point_") && it.path.endsWith("_type") &&
+                it.value.trim().equals("passive", ignoreCase = true) }
+            .mapNotNull { tripType ->
+                val zone = tripType.path.substringBeforeLast('/')
+                val sensorType = nodes["$zone/type"]?.value?.trim()?.lowercase(Locale.US)
+                if (sensorType.isNullOrBlank() || sensorType == "battery" || sensorType == "ac") {
+                    null
+                } else {
+                    nodes[tripType.path.removeSuffix("_type") + "_temp"]?.value
+                        ?.trim()?.toDoubleOrNull()?.let { if (it > 1000.0) it / 1000.0 else it }
+                }
+            }
+            .filterNotNull()
+            .toList()
+        return A55ThermalPolicy.envelopeFromPassiveTrips(passiveTrips)
+    }
+
+    private fun updateThermalStage(temp: Double?, envelope: A55ThermalEnvelope): Int {
+        thermalStage = A55ThermalPolicy.nextStage(thermalStage, temp, envelope)
         return thermalStage
     }
 
@@ -302,10 +316,15 @@ class A55PerformanceController(context: Context) {
     }
 
     private fun hottestTemperature(snapshot: A55HardwareSnapshot): Double? {
-        // Thermal-zone numbering is vendor/build dependent. Consider every
-        // readable zone rather than assuming CPU/GPU sensors occupy 0..2.
+        // Exclude ambient AC and battery zones; use the hottest silicon sensor.
+        val nodes = snapshot.nodes.associateBy { it.path }
         val values = snapshot.nodes.asSequence()
             .filter { it.path.startsWith("/sys/class/thermal/thermal_zone") && it.path.endsWith("/temp") }
+            .filter { reading ->
+                val zone = reading.path.substringBeforeLast('/')
+                val type = nodes["$zone/type"]?.value?.trim()?.lowercase(Locale.US)
+                !type.isNullOrBlank() && type != "battery" && type != "ac"
+            }
             .mapNotNull { it.value.trim().toDoubleOrNull() }
             .map { if (it > 1000.0) it / 1000.0 else it }
             .filter { it in 0.0..150.0 }
