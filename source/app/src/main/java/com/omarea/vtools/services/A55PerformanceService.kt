@@ -12,6 +12,7 @@ import android.os.HandlerThread
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.omarea.library.hardware.A55PerformanceController
+import com.omarea.library.shell.CpuFrequencyUtils
 import com.omarea.vtools.R
 
 /**
@@ -63,7 +64,11 @@ class A55PerformanceService : Service() {
                 val result = controller.applyMode(mode)
                 val temp = result.hottestC?.let { String.format(java.util.Locale.US, "%.1f°C", it) } ?: "N/A"
                 val load = result.cpuLoad?.let { String.format(java.util.Locale.US, "%.0f%%", it) } ?: "N/A"
-                val text = "${result.message} · CPU $load · thermal $temp"
+                val cpuUtils = CpuFrequencyUtils()
+                val cpuFreq = cpuUtils.clusterInfo.indices.joinToString(" / ") {
+                    cpuUtils.getCurrentFrequency(it).trim().ifBlank { "?" }
+                }
+                val text = "${result.message} · CPU $load · $cpuFreq kHz · GPU ${result.gpuFrequency} · thermal $temp · ${result.memorySummary}"
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 manager.notify(NOTIFICATION_ID, notification(text))
                 getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
@@ -114,9 +119,9 @@ class A55PerformanceService : Service() {
         private const val CHANNEL_ID = "scene4_a55_adaptive"
         private const val NOTIFICATION_ID = 5504
         private const val INTERVAL_MS = 2500L
-        private const val PREFS = "a55_adaptive_service"
-        private const val KEY_STATUS = "status"
-        private const val KEY_MODE = "mode"
+        const val PREFS = "a55_adaptive_service"
+        const val KEY_STATUS = "status"
+        const val KEY_MODE = "mode"
 
         fun start(context: Context, aggressive: Boolean) {
             val intent = Intent(context, A55PerformanceService::class.java)
