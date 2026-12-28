@@ -277,6 +277,11 @@ class FragmentNav : Fragment(), View.OnClickListener {
                     startActivity(intent)
                     return
                 }
+                R.id.nav_root_modules -> {
+                    val intent = Intent(context, ActivityRootModules::class.java)
+                    startActivity(intent)
+                    return
+                }
                 R.id.nav_xposed_app -> {
                     xposedCheck {
                         val intent = Intent(context, ActivityAppXposedConfig::class.java)

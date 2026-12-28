@@ -128,3 +128,12 @@ Validation still required: cloud Android build and runtime checks on an actual r
 - The existing GPU frequency/load probes and original CPU/GPU card layout are retained.
 - This is identification metadata only. It is not treated as a GPU utilisation sensor, sysfs node, or permission/write capability check.
 - The Scene5 Magisk-Modules-Repo downloader is intentionally not copied unchanged: Magisk's original centralized repository was deprecated by the Magisk project, and a GitHub source ZIP is not necessarily a Magisk-installable module package. A replacement should use a maintained, validated catalogue and must never auto-flash a downloaded ZIP.
+
+
+## 12. Read-only installed Magisk module inventory
+
+- Added a separate `ActivityRootModules` screen and a root-gated navigation entry; original `ActivityMagisk` remains unchanged.
+- Reads `/data/adb/modules/*/module.prop` through the existing Root shell session.
+- Displays module name, ID, version, author and the standard `disable` / `remove` marker states.
+- This first version is strictly read-only. It does not execute module scripts, install ZIPs, touch files, toggle modules or remove modules.
+- Scene5's old online module downloader was not carried over because its upstream centralized repository is deprecated and source-code archives are not guaranteed to be installable module packages.
