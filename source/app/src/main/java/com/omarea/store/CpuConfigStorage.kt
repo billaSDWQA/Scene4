@@ -76,32 +76,41 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
         try {
             val oldMin = currentMin.toLong()
             val oldMax = currentMax.toLong()
-            val newMin = if (targetMin.matches(Regex("[0-9]{1,12}"))) targetMin.toLong() else oldMin
-            val newMax = if (targetMax.matches(Regex("[0-9]{1,12}"))) targetMax.toLong() else oldMax
+            val minValid = targetMin.matches(Regex("[0-9]{1,12}"))
+            val maxValid = targetMax.matches(Regex("[0-9]{1,12}"))
+            val newMin = if (minValid) targetMin.toLong() else oldMin
+            val newMax = if (maxValid) targetMax.toLong() else oldMax
 
-            if (newMin < newMax) {
+            if (minValid && maxValid && newMin < newMax) {
                 when {
                     newMin >= oldMax -> {
-                        if (targetMax.isNotEmpty() && GpuUtils.setA55MaxFreq(targetMax) &&
-                            targetMin.isNotEmpty()) {
-                            GpuUtils.setA55MinFreq(targetMin)
+                        // Raise max first so the new minimum is inside the live window.
+                        if (GpuUtils.setA55MaxFreq(targetMax)) {
+                            if (!GpuUtils.setA55MinFreq(targetMin)) {
+                                GpuUtils.setA55MaxFreq(currentMax)
+                            }
                         }
                     }
                     newMax <= oldMin -> {
-                        if (targetMin.isNotEmpty() && GpuUtils.setA55MinFreq(targetMin) &&
-                            targetMax.isNotEmpty()) {
-                            GpuUtils.setA55MaxFreq(targetMax)
+                        // Lower min first so the new maximum is inside the live window.
+                        if (GpuUtils.setA55MinFreq(targetMin)) {
+                            if (!GpuUtils.setA55MaxFreq(targetMax)) {
+                                GpuUtils.setA55MinFreq(currentMin)
+                            }
                         }
                     }
                     else -> {
-                        if (targetMin.isNotEmpty()) GpuUtils.setA55MinFreq(targetMin)
-                        if (targetMax.isNotEmpty()) GpuUtils.setA55MaxFreq(targetMax)
+                        if (GpuUtils.setA55MinFreq(targetMin)) {
+                            if (!GpuUtils.setA55MaxFreq(targetMax)) {
+                                GpuUtils.setA55MinFreq(currentMin)
+                            }
+                        }
                     }
                 }
-            } else if (newMin == oldMin && targetMax.isNotEmpty() && newMax > oldMin) {
-                GpuUtils.setA55MaxFreq(targetMax)
-            } else if (newMax == oldMax && targetMin.isNotEmpty() && newMin < oldMax) {
+            } else if (minValid && !maxValid && newMin < oldMax) {
                 GpuUtils.setA55MinFreq(targetMin)
+            } else if (maxValid && !minValid && newMax > oldMin) {
+                GpuUtils.setA55MaxFreq(targetMax)
             }
         } catch (ignored: NumberFormatException) {
             // Missing live bounds: leave GPU frequency limits unchanged.
