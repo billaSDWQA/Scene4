@@ -26,6 +26,52 @@ public class CpuFrequencyUtils {
     private SceneJNI JNI = new SceneJNI();
     private int coreCount = -1;
 
+    private boolean isSamsungA55Device() {
+        return "samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER)
+                && "SM-A5560".equalsIgnoreCase(android.os.Build.MODEL);
+    }
+
+    /** A55 policy-based route; never emits Qualcomm msm_performance/HMP writes. */
+    private ArrayList<String> buildA55PolicyShell(CpuStatus cpuStatus) {
+        ArrayList<String> commands = new ArrayList<>();
+        if (cpuStatus == null || cpuStatus.cpuClusterStatuses == null) return commands;
+
+        File root = new File("/sys/devices/system/cpu/cpufreq");
+        File[] policies = root.listFiles((dir, name) -> name.matches("policy[0-9]+"));
+        if (policies == null || policies.length == 0) return commands;
+        java.util.Arrays.sort(policies, (a, b) ->
+                Integer.compare(Integer.parseInt(a.getName().substring(6)),
+                        Integer.parseInt(b.getName().substring(6))));
+
+        int count = Math.min(policies.length, cpuStatus.cpuClusterStatuses.size());
+        for (int i = 0; i < count; i++) {
+            CpuClusterStatus config = cpuStatus.cpuClusterStatuses.get(i);
+            if (config == null) continue;
+            String policy = policies[i].getAbsolutePath();
+
+            if (config.governor != null && config.governor.matches("[A-Za-z0-9_-]{1,40}")) {
+                commands.add("p='" + policy + "'; v='" + config.governor + "'; " +
+                        "if [ -r \"$p/scaling_available_governors\" ] && [ -w \"$p/scaling_governor\" ]; then " +
+                        "a=$(cat \"$p/scaling_available_governors\"); case \" $a \" in *\" $v \"*) " +
+                        "printf '%s\\n' \"$v\" > \"$p/scaling_governor\" 2>/dev/null;; esac; fi");
+            }
+            if (config.min_freq != null && config.min_freq.matches("[0-9]{1,12}")) {
+                commands.add(buildA55FrequencyWrite(policy, "scaling_min_freq", config.min_freq));
+            }
+            if (config.max_freq != null && config.max_freq.matches("[0-9]{1,12}")) {
+                commands.add(buildA55FrequencyWrite(policy, "scaling_max_freq", config.max_freq));
+            }
+        }
+        return commands;
+    }
+
+    private String buildA55FrequencyWrite(String policy, String node, String value) {
+        return "p='" + policy + "'; v='" + value + "'; n='" + node + "'; " +
+                "if [ -r \"$p/scaling_available_frequencies\" ] && [ -w \"$p/$n\" ]; then " +
+                "a=$(cat \"$p/scaling_available_frequencies\"); case \" $a \" in *\" $v \"*) " +
+                "printf '%s\\n' \"$v\" > \"$p/$n\" 2>/dev/null;; esac; fi";
+    }
+
     private boolean isMTK() {
         if (platform == null) {
             platform = new PlatformUtils().getCPUName();
@@ -395,6 +441,10 @@ public class CpuFrequencyUtils {
     }
 
     public ArrayList<String> buildShell(CpuStatus cpuStatus) {
+        // A55 is isolated from legacy CPU, HMP, thermal and cpuset shell paths.
+        if (isSamsungA55Device()) {
+            return buildA55PolicyShell(cpuStatus);
+        }
         ArrayList<String> commands = new ArrayList<>();
         if (cpuStatus != null) {
             // thermal
