@@ -39,7 +39,10 @@ android {
             zipAlignEnabled true
             debuggable false
             jniDebuggable = false
-            signingConfig signingConfigs.omarea_Signing
+            // The repository's test keystore is public and must never sign production releases.
+            // Release signing is intentionally external; supply a separately protected key
+            // through a dedicated release pipeline before publishing a release APK.
+            signingConfig null
         }
         release_mini {
             shrinkResources true
