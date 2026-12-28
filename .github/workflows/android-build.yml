@@ -21,22 +21,26 @@ jobs:
   assemble-debug:
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Java 17 for current Android SDK command-line tools
+      - name: Set up Java 17 for Android SDK tools
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Scene4 build components
+      - name: Accept Android SDK licenses
         run: |
-          sdkmanager --install \
+          for i in $(seq 1 100); do printf 'y\n'; done | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses
+
+      - name: Install required Android components
+        run: |
+          "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install \
             "platforms;android-30" \
             "build-tools;29.0.2" \
             "ndk;23.1.7779620" \
