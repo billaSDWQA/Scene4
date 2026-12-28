@@ -81,13 +81,13 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
 
             if (newMin < newMax) {
                 when {
-                    newMin > oldMax -> {
+                    newMin >= oldMax -> {
                         if (targetMax.isNotEmpty() && GpuUtils.setA55MaxFreq(targetMax) &&
                             targetMin.isNotEmpty()) {
                             GpuUtils.setA55MinFreq(targetMin)
                         }
                     }
-                    newMax < oldMin -> {
+                    newMax <= oldMin -> {
                         if (targetMin.isNotEmpty() && GpuUtils.setA55MinFreq(targetMin) &&
                             targetMax.isNotEmpty()) {
                             GpuUtils.setA55MaxFreq(targetMax)
