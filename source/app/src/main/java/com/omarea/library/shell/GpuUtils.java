@@ -60,23 +60,31 @@ public class GpuUtils {
 
     public static String getGpuFreq() {
         // A missing node may only mean root has not been granted yet. Retry discovery\n        // instead of permanently caching an empty command on the first launch.\n        if (GPU_FREQ_CMD == null || GPU_FREQ_CMD.isEmpty()) {
-            String path1 = getGpuParamsDir() + "/cur_freq"; // 骁龙
-            String path2 = "/sys/kernel/gpu/gpu_clock";
-            String path3 = "/sys/kernel/debug/ged/hal/current_freqency"; // 天玑820
-            String path4 = "/sys/kernel/ged/hal/current_freqency"; // 天玑1200
-            if (RootFile.INSTANCE.fileExists(path1)) {
-                GPU_FREQ_CMD = "cat " + path1;
-            } else if (RootFile.INSTANCE.fileExists(path2)) {
-                GPU_FREQ_CMD = "cat " + path2;
-                GPU_FREQ_IS_A55_CLOCK = isSamsungA55Model();
-            } else if (RootFile.INSTANCE.fileExists(path3)) {
-                // 天玑820
-                GPU_FREQ_CMD = "echo $((`cat /sys/kernel/debug/ged/hal/current_freqency | cut -f2 -d ' '` / 1000))";
-            } else if (RootFile.INSTANCE.fileExists(path4)) {
-                // 天玑1200
-                GPU_FREQ_CMD = "echo $((`cat /sys/kernel/ged/hal/current_freqency | cut -f2 -d ' '` / 1000))";
+            if (isSamsungA55Model()) {
+                // Xclipse A55 uses gpu_clock; do not accidentally select a
+                // generic cur_freq node if a different driver exposes one.
+                String a55Clock = "/sys/kernel/gpu/gpu_clock";
+                if (RootFile.INSTANCE.fileExists(a55Clock)) {
+                    GPU_FREQ_CMD = "cat " + a55Clock;
+                    GPU_FREQ_IS_A55_CLOCK = true;
+                } else {
+                    GPU_FREQ_CMD = "";
+                }
             } else {
-                GPU_FREQ_CMD = "";
+                String path1 = getGpuParamsDir() + "/cur_freq"; // 骁龙
+                String path3 = "/sys/kernel/debug/ged/hal/current_freqency"; // 天玑820
+                String path4 = "/sys/kernel/ged/hal/current_freqency"; // 天玑1200
+                if (RootFile.INSTANCE.fileExists(path1)) {
+                    GPU_FREQ_CMD = "cat " + path1;
+                } else if (RootFile.INSTANCE.fileExists(path3)) {
+                    // 天玑820
+                    GPU_FREQ_CMD = "echo $((`cat /sys/kernel/debug/ged/hal/current_freqency | cut -f2 -d ' '` / 1000))";
+                } else if (RootFile.INSTANCE.fileExists(path4)) {
+                    // 天玑1200
+                    GPU_FREQ_CMD = "echo $((`cat /sys/kernel/ged/hal/current_freqency | cut -f2 -d ' '` / 1000))";
+                } else {
+                    GPU_FREQ_CMD = "";
+                }
             }
         }
 
