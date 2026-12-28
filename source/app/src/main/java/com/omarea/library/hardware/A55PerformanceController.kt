@@ -250,8 +250,14 @@ class A55PerformanceController(context: Context) {
         if (gpuMin.toLongOrNull() == null || gpuMax.toLongOrNull() == null ||
             gpuGov.isBlank() || gpuGov.contains('|') || gpuGov.contains('\n')) return false
         rows.add("GPU|$gpuMin|$gpuMax|$gpuGov")
-        prefs.edit().putString(KEY_BASELINE, rows.joinToString("\n")).apply()
-        return true
+        // Save the boot ID together with the original snapshot. Without it,
+        // the next sampling tick could mistake our own tuned values for baseline.
+        prefs.edit()
+            .putString(KEY_BASELINE, rows.joinToString("\n"))
+            .putString(KEY_BASELINE_BOOT, currentBoot)
+            .commit()
+        return prefs.getString(KEY_BASELINE_BOOT, null) == currentBoot &&
+            !prefs.getString(KEY_BASELINE, null).isNullOrBlank()
     }
 
     private fun updateThermalStage(temp: Double?): Int {
@@ -278,12 +284,14 @@ class A55PerformanceController(context: Context) {
     }
 
     private fun hottestTemperature(snapshot: A55HardwareSnapshot): Double? {
-        val relevant = snapshot.nodes.filter {
-            it.path.endsWith("/temp") && (it.path.contains("thermal_zone0/") ||
-                it.path.contains("thermal_zone1/") || it.path.contains("thermal_zone2/"))
-        }
-        val values = relevant.mapNotNull { it.value.trim().toDoubleOrNull() }
+        // Thermal-zone numbering is vendor/build dependent. Consider every
+        // readable zone rather than assuming CPU/GPU sensors occupy 0..2.
+        val values = snapshot.nodes.asSequence()
+            .filter { it.path.startsWith("/sys/class/thermal/thermal_zone") && it.path.endsWith("/temp") }
+            .mapNotNull { it.value.trim().toDoubleOrNull() }
             .map { if (it > 1000.0) it / 1000.0 else it }
+            .filter { it in 0.0..150.0 }
+            .toList()
         return values.maxOrNull()
     }
 
