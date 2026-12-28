@@ -2,6 +2,7 @@ package com.omarea.vtools.activities
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
@@ -199,14 +200,29 @@ class ActivityCpuModes : ActivityBase() {
             dialog.dismiss()
         }
         view.findViewById<View>(R.id.source_custom).setOnClickListener {
-            // TODO:改为清空此前的所有自定义配置，而不仅仅是外部配置
+            // Keep the existing custom-source switch, then take the user directly
+            // to the editor for the profile they choose.
             if (outsideOverrided()) {
                 configInstaller.removeOutsideConfig()
             }
             globalSPF.edit().putString(SpfConfig.GLOBAL_SPF_PROFILE_SOURCE, ModeSwitcher.SOURCE_SCENE_CUSTOM).apply()
             updateState()
-
             dialog.dismiss()
+
+            val modes = arrayOf(
+                    ModeSwitcher.POWERSAVE,
+                    ModeSwitcher.BALANCE,
+                    ModeSwitcher.PERFORMANCE,
+                    ModeSwitcher.FAST
+            )
+            val labels = arrayOf("省电模式", "均衡模式", "性能模式", "极速模式")
+            AlertDialog.Builder(this)
+                    .setTitle("选择要自定义的模式")
+                    .setItems(labels) { _, which ->
+                        modifyCpuConfig(modes[which])
+                    }
+                    .setNegativeButton("取消", null)
+                    .show()
         }
     }
 
