@@ -223,8 +223,12 @@ open class ModeSwitcher {
                 SOURCE_SCENE_CUSTOM -> {
                     val cpuConfigStorage = CpuConfigStorage(Scene.context)
                     if (cpuConfigStorage.exists(mode)) {
-                        cpuConfigStorage.applyCpuConfig(Scene.context, mode)
-                        setCurrentPowercfg(mode)
+                        if (cpuConfigStorage.applyCpuConfigVerified(Scene.context, mode)) {
+                            setCurrentPowercfg(mode)
+                        } else {
+                            Log.w("Scene-A55", "Structured A55 profile failed live read-back verification: $mode")
+                            Scene.toast("A55 調度未通過讀回驗證，未標記為套用成功。", android.widget.Toast.LENGTH_SHORT)
+                        }
                     } else {
                         Log.e("Scene", "" + mode + "Profile lost!")
                     }
