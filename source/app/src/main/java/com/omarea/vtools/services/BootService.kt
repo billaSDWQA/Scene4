@@ -15,7 +15,6 @@ import com.omarea.common.shell.KeepShell
 import com.omarea.common.shell.KernelProrp
 import com.omarea.data.EventBus
 import com.omarea.data.EventType
-import com.omarea.library.hardware.DeviceBuildIdentity
 import com.omarea.library.shell.BatteryUtils
 import com.omarea.library.shell.LMKUtils
 import com.omarea.library.shell.PropsUtils
@@ -82,14 +81,11 @@ class BootService : IntentService("vtools-boot") {
         }
 
         val context = this.applicationContext
-        val isA55 = DeviceBuildIdentity.current().isSamsungA5560()
         val cpuConfigStorage = CpuConfigStorage(context!!)
-        if (!isA55) {
-            val cpuState = cpuConfigStorage.load()
-            if (cpuState != null) {
-                updateNotification(context.getString(R.string.boot_cpuset))
-                cpuConfigStorage.applyCpuConfig(context, cpuConfigStorage.default())
-            }
+        val cpuState = cpuConfigStorage.load()
+        if (cpuState != null) {
+            updateNotification(context.getString(R.string.boot_cpuset))
+            cpuConfigStorage.applyCpuConfig(context, cpuConfigStorage.default())
         }
 
         val macChangeMode = globalConfig.getInt(SpfConfig.GLOBAL_SPF_MAC_AUTOCHANGE_MODE, 0)
@@ -114,30 +110,13 @@ class BootService : IntentService("vtools-boot") {
             BatteryUtils().setChargeInputLimit(chargeConfig.getInt(SpfConfig.CHARGE_SPF_QC_LIMIT, SpfConfig.CHARGE_SPF_QC_LIMIT_DEFAULT), this.applicationContext)
         }
 
-        if (isA55) {
-            // A55 always boots into the requested everyday default: power save.
-            // The adaptive service owns CPU/GPU writes; do not replay a static
-            // CpuStatus snapshot or a legacy four-profile shell script at boot.
-            updateNotification("啟動 A55 省電動態調度")
-            try {
-                A55PerformanceService.start(context, false)
-                ModeSwitcher().setCurrent(ModeSwitcher.POWERSAVE, "")
-                globalConfig.edit()
-                    .putString(SpfConfig.GLOBAL_SPF_POWERCFG, ModeSwitcher.POWERSAVE)
-                    .putBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL, false)
-                    .apply()
-            } catch (ex: Exception) {
-                android.util.Log.e("Scene4-A55", "Unable to start default power-save controller at boot", ex)
-            }
-        } else {
-            val globalPowercfg = globalConfig.getString(SpfConfig.GLOBAL_SPF_POWERCFG, "")
-            if (!globalPowercfg.isNullOrEmpty()) {
-                updateNotification(getString(R.string.boot_use_powercfg))
+        val globalPowercfg = globalConfig.getString(SpfConfig.GLOBAL_SPF_POWERCFG, "")
+        if (!globalPowercfg.isNullOrEmpty()) {
+            updateNotification(getString(R.string.boot_use_powercfg))
 
-                val modeSwitcher = ModeSwitcher()
-                if (modeSwitcher.modeConfigCompleted()) {
-                    modeSwitcher.executePowercfgMode(globalPowercfg, context.packageName)
-                }
+            val modeSwitcher = ModeSwitcher()
+            if (modeSwitcher.modeConfigCompleted()) {
+                modeSwitcher.executePowercfgMode(globalPowercfg, context.packageName)
             }
         }
 
