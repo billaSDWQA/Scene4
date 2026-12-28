@@ -241,6 +241,78 @@ public final class A55PolicySafety {
         command.append("; else echo A55_WRITE_RANGE_REJECTED; fi;; esac; ");
     }
 
+    /**
+     * Build a write transaction for one of the fixed Xclipse GPU controls.
+     * Paths and node names are selected internally; only validated values are
+     * interpolated. Live allowlists and opposing limits are checked in-shell.
+     */
+    public static String buildGpuWriteCommand(String nodeName, String value) {
+        String nodePath;
+        String allowPath;
+        String boundPath = null;
+        String comparator = null;
+        boolean numericSnapshot;
+
+        if ("gpu_min_clock".equals(nodeName)) {
+            if (!isValidFrequency(value)) return "";
+            nodePath = "/sys/kernel/gpu/gpu_min_clock";
+            allowPath = "/sys/kernel/gpu/gpu_freq_table";
+            boundPath = "/sys/kernel/gpu/gpu_max_clock";
+            comparator = "-lt";
+            numericSnapshot = true;
+        } else if ("gpu_max_clock".equals(nodeName)) {
+            if (!isValidFrequency(value)) return "";
+            nodePath = "/sys/kernel/gpu/gpu_max_clock";
+            allowPath = "/sys/kernel/gpu/gpu_freq_table";
+            boundPath = "/sys/kernel/gpu/gpu_min_clock";
+            comparator = "-gt";
+            numericSnapshot = true;
+        } else if ("gpu_governor".equals(nodeName)) {
+            if (!isValidGovernor(value)) return "";
+            nodePath = "/sys/kernel/gpu/gpu_governor";
+            allowPath = "/sys/kernel/gpu/gpu_available_governor";
+            numericSnapshot = false;
+        } else {
+            return "";
+        }
+
+        StringBuilder command = new StringBuilder();
+        command.append("p='").append(nodePath).append("'; ");
+        command.append("a='").append(allowPath).append("'; ");
+        command.append("v='").append(value).append("'; ");
+        command.append("if [ -e \"$p\" ] && [ -r \"$a\" ] && [ -w \"$p\" ]; then ");
+        command.append("av=$(cat \"$a\" 2>/dev/null | tr '\\n\\t' '  '); ");
+        command.append("case \" $av \" in *\" $v \"*) ");
+
+        if (boundPath != null) {
+            command.append("bound=$(cat '").append(boundPath).append("' 2>/dev/null); ");
+            command.append("case \"$bound\" in ''|*[!0-9]*) echo A55_GPU_WRITE_BOUND_INVALID;; *) ");
+            command.append("if [ \"\${#bound}\" -le 12 ] && [ \"$v\" ")
+                    .append(comparator).append(" \"$bound\" ]; then ");
+        }
+
+        command.append("old=$(cat \"$p\" 2>/dev/null); ");
+        if (numericSnapshot) {
+            command.append("case \"$old\" in ''|*[!0-9]*) echo A55_GPU_WRITE_SNAPSHOT_INVALID;; *) ");
+        } else {
+            command.append("case \"$old\" in ''|*[!A-Za-z0-9_-]*) echo A55_GPU_WRITE_SNAPSHOT_INVALID;; *) ");
+        }
+        command.append("if printf '%s\\n' \"$v\" > \"$p\" 2>/dev/null; then ");
+        command.append("actual=$(cat \"$p\" 2>/dev/null); ");
+        command.append("if [ \"$actual\" = \"$v\" ]; then echo A55_GPU_WRITE_OK; ");
+        command.append("else if printf '%s\\n' \"$old\" > \"$p\" 2>/dev/null && ");
+        command.append("[ \"$(cat \"$p\" 2>/dev/null)\" = \"$old\" ]; then ");
+        command.append("echo A55_GPU_WRITE_ROLLED_BACK; else echo A55_GPU_WRITE_ROLLBACK_FAILED; fi; fi; ");
+        command.append("else echo A55_GPU_WRITE_DENIED; fi;; esac; ");
+
+        if (boundPath != null) {
+            command.append("else echo A55_GPU_WRITE_RANGE_REJECTED; fi;; esac; ");
+        }
+        command.append(";; *) echo A55_GPU_WRITE_UNSUPPORTED;; esac; ");
+        command.append("else echo A55_GPU_NODE_UNAVAILABLE; fi");
+        return command.toString();
+    }
+
     private static void appendWriteTransaction(StringBuilder command, boolean numericSnapshot) {
         command.append("old=$(cat \"$p/$n\" 2>/dev/null); ");
         if (numericSnapshot) {
