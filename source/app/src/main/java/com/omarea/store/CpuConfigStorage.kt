@@ -29,6 +29,30 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
         return super.save(status, name)
     }
 
+    /**
+     * A55-specific application result. Success requires live read-back of
+     * every requested CPU and GPU value; an empty command list is not treated
+     * as success unless the requested values are already present.
+     */
+    fun applyCpuConfigVerified(context: Context, configFile: String? = null): Boolean {
+        val isSamsungA55 = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                Build.MODEL.equals("SM-A5560", ignoreCase = true)
+        if (!isSamsungA55) return false
+        val name = configFile ?: defaultFile
+        if (!exists(name)) return false
+        val status = load(name) ?: return false
+
+        val cpuUtils = CpuFrequencyUtils()
+        val commands = cpuUtils.buildShell(status)
+        if (commands.isNotEmpty()) {
+            val output = KeepShellPublic.doCmdSync(commands.joinToString("\n"))
+            if (output == "error") return false
+        }
+        val cpuVerified = cpuUtils.verifyA55CpuProfile(status)
+        val gpuVerified = applyA55GpuConfig(status)
+        return cpuVerified && gpuVerified
+    }
+
     // 应用CPU配置参数
     fun applyCpuConfig(context: Context, configFile: String? = null) {
         val name = if (configFile == null) defaultFile else configFile
@@ -38,17 +62,10 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
                 Build.MODEL.equals("SM-A5560", ignoreCase = true)
 
         if (isSamsungA55) {
-            // Never replay legacy cached shell commands on A55. Rebuild through
-            // the dedicated policy backend so old Qualcomm/HMP writes cannot run.
-            if (exists(name)) {
-                load(name)?.run {
-                    val commands = CpuFrequencyUtils().buildShell(this).joinToString("\n")
-                    if (commands.isNotBlank()) {
-                        KeepShellPublic.doCmdSync(commands)
-                    }
-                    applyA55GpuConfig(this)
-                }
-            }
+            // Never replay legacy cached shell commands on A55. Use the
+            // verified path so callers can distinguish a real read-back from
+            // a skipped or denied write.
+            applyCpuConfigVerified(context, name)
         } else if (File(cacheName).exists()) {
             KeepShellPublic.doCmdSync(cacheName)
         } else if (exists(name)) {
@@ -65,61 +82,65 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
      * setters. The stored legacy Adreno fields are reused as profile storage,
      * but no Adreno node or shell command is ever emitted on this device.
      */
-    private fun applyA55GpuConfig(status: CpuStatus) {
-        if (!GpuUtils.isA55GPU()) return
+    private fun applyA55GpuConfig(status: CpuStatus): Boolean {
+        val targetMin = status.adrenoMinFreq?.trim() ?: ""
+        val targetMax = status.adrenoMaxFreq?.trim() ?: ""
+        val governor = status.adrenoGovernor?.trim() ?: ""
+        if (targetMin.isEmpty() && targetMax.isEmpty() && governor.isEmpty()) return true
+        if (!GpuUtils.isA55GPU()) return false
 
-        val targetMin = status.adrenoMinFreq.trim()
-        val targetMax = status.adrenoMaxFreq.trim()
         val currentMin = GpuUtils.getMinFreq().trim()
         val currentMax = GpuUtils.getMaxFreq().trim()
-
         try {
             val oldMin = currentMin.toLong()
             val oldMax = currentMax.toLong()
-            val minValid = targetMin.matches(Regex("[0-9]{1,12}"))
-            val maxValid = targetMax.matches(Regex("[0-9]{1,12}"))
-            val newMin = if (minValid) targetMin.toLong() else oldMin
-            val newMax = if (maxValid) targetMax.toLong() else oldMax
+            val minValid = targetMin.isEmpty() || targetMin.matches(Regex("[0-9]{1,12}"))
+            val maxValid = targetMax.isEmpty() || targetMax.matches(Regex("[0-9]{1,12}"))
+            if (!minValid || !maxValid) return false
 
-            if (minValid && maxValid && newMin < newMax) {
+            val newMin = if (targetMin.isNotEmpty()) targetMin.toLong() else oldMin
+            val newMax = if (targetMax.isNotEmpty()) targetMax.toLong() else oldMax
+            if (newMin >= newMax) return false
+
+            if (targetMin.isNotEmpty() && targetMax.isNotEmpty()) {
                 when {
                     newMin >= oldMax -> {
-                        // Raise max first so the new minimum is inside the live window.
-                        if (GpuUtils.setA55MaxFreq(targetMax)) {
-                            if (!GpuUtils.setA55MinFreq(targetMin)) {
-                                GpuUtils.setA55MaxFreq(currentMax)
-                            }
+                        if (newMax != oldMax && !GpuUtils.setA55MaxFreq(targetMax)) return false
+                        if (newMin != oldMin && !GpuUtils.setA55MinFreq(targetMin)) {
+                            if (newMax != oldMax) GpuUtils.setA55MaxFreq(currentMax)
+                            return false
                         }
                     }
                     newMax <= oldMin -> {
-                        // Lower min first so the new maximum is inside the live window.
-                        if (GpuUtils.setA55MinFreq(targetMin)) {
-                            if (!GpuUtils.setA55MaxFreq(targetMax)) {
-                                GpuUtils.setA55MinFreq(currentMin)
-                            }
+                        if (newMin != oldMin && !GpuUtils.setA55MinFreq(targetMin)) return false
+                        if (newMax != oldMax && !GpuUtils.setA55MaxFreq(targetMax)) {
+                            if (newMin != oldMin) GpuUtils.setA55MinFreq(currentMin)
+                            return false
                         }
                     }
                     else -> {
-                        if (GpuUtils.setA55MinFreq(targetMin)) {
-                            if (!GpuUtils.setA55MaxFreq(targetMax)) {
-                                GpuUtils.setA55MinFreq(currentMin)
-                            }
+                        if (newMin != oldMin && !GpuUtils.setA55MinFreq(targetMin)) return false
+                        if (newMax != oldMax && !GpuUtils.setA55MaxFreq(targetMax)) {
+                            if (newMin != oldMin) GpuUtils.setA55MinFreq(currentMin)
+                            return false
                         }
                     }
                 }
-            } else if (minValid && !maxValid && newMin < oldMax) {
-                GpuUtils.setA55MinFreq(targetMin)
-            } else if (maxValid && !minValid && newMax > oldMin) {
-                GpuUtils.setA55MaxFreq(targetMax)
+            } else if (targetMin.isNotEmpty() && newMin != oldMin) {
+                if (!GpuUtils.setA55MinFreq(targetMin)) return false
+            } else if (targetMax.isNotEmpty() && newMax != oldMax) {
+                if (!GpuUtils.setA55MaxFreq(targetMax)) return false
             }
         } catch (ignored: NumberFormatException) {
-            // Missing live bounds: leave GPU frequency limits unchanged.
+            return false
         }
 
-        val governor = status.adrenoGovernor.trim()
-        if (governor.isNotEmpty()) {
-            GpuUtils.setA55Governor(governor)
+        if (governor.isNotEmpty() && governor != GpuUtils.getGovernor()) {
+            if (!GpuUtils.setA55Governor(governor)) return false
         }
+        return (targetMin.isEmpty() || targetMin == GpuUtils.getMinFreq().trim()) &&
+                (targetMax.isEmpty() || targetMax == GpuUtils.getMaxFreq().trim()) &&
+                (governor.isEmpty() || governor == GpuUtils.getGovernor().trim())
     }
 
     private fun removeCache(name: String) {
