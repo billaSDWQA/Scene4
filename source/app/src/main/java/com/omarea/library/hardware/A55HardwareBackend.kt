@@ -143,8 +143,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
                                 (core.matches(Regex("cpu[0-9]{1,3}")) &&
                                         (core.removePrefix("cpu").toIntOrNull() ?: 256) <= 255)
                         if (!coreValid) {
-                            // Unknown or out-of-range core labels invalidate this sample block.
-                            invalid = true
+                            // Ignore unrecognized rows; they cannot forge a valid core sample.
                         } else if (!invalidCores.contains(core)) {
                             if (fields.size !in 5..11) {
                                 result.remove(core)
