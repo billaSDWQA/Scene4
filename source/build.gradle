@@ -18,6 +18,14 @@ buildscript {
 
 allprojects {
     repositories {
+        // Official Xposed API repository: keeps api:82 compileOnly resolvable in CI.
+        maven {
+            url 'https://api.xposed.info/'
+        }
+        // Mirror fallback for the legacy Xposed API artifact.
+        maven {
+            url 'https://maven.aliyun.com/repository/public/'
+        }
         // maven{ url 'http://maven.aliyun.com/nexus/content/groups/public/'}
         maven {
             url 'https://jitpack.io'
