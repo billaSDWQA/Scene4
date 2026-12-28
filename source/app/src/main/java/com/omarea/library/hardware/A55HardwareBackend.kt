@@ -85,7 +85,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
         } catch (ex: Exception) {
             return A55HardwareSnapshot(HardwareProbeStatus.READ_FAILED, identity)
         }
-        if (!output.contains("__A55_PROBE_BEGIN__") || !output.contains("__A55_PROBE_END__")) {
+        if (!hasProbeEnvelope(output)) {
             return A55HardwareSnapshot(HardwareProbeStatus.READ_FAILED, identity)
         }
 
@@ -95,6 +95,18 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             nodes = parseNodeReadings(output),
             cpuLoads = parseCpuLoads(output)
         )
+    }
+
+    private fun hasProbeEnvelope(output: String): Boolean {
+        var sawBegin = false
+        output.replace("\\r", "").lineSequence().forEach { line ->
+            if (line == "__A55_PROBE_BEGIN__") {
+                sawBegin = true
+            } else if (sawBegin && line == "__A55_PROBE_END__") {
+                return true
+            }
+        }
+        return false
     }
 
     private fun parseCpuLoads(output: String): List<CpuLoadReading> {
