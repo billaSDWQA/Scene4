@@ -348,6 +348,7 @@ public class CpuFrequencyUtils {
     }
 
     public void setCoreOnlineState(int coreIndex, boolean online) {
+        if (isSamsungA55Device()) return;
         ArrayList<String> commands = new ArrayList<>();
         if (exynosCpuhotplugSupport() && getExynosHotplug()) {
             commands.add("echo 0 > /sys/devices/system/cpu/cpuhotplug/enabled;");
@@ -358,6 +359,7 @@ public class CpuFrequencyUtils {
     }
 
     public int getExynosHmpUP() {
+        if (isSamsungA55Device()) return 0;
         String up = KernelProrp.INSTANCE.getProp("/sys/kernel/hmp/up_threshold").trim();
         if (Objects.equals(up, "")) {
             return 0;
@@ -370,6 +372,7 @@ public class CpuFrequencyUtils {
     }
 
     public void setExynosHmpUP(int up) {
+        if (isSamsungA55Device()) return;
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 /sys/kernel/hmp/up_threshold;");
         commands.add("echo " + up + " > /sys/kernel/hmp/up_threshold;");
@@ -377,6 +380,7 @@ public class CpuFrequencyUtils {
     }
 
     public int getExynosHmpDown() {
+        if (isSamsungA55Device()) return 0;
         String value = KernelProrp.INSTANCE.getProp("/sys/kernel/hmp/down_threshold").trim();
         if (Objects.equals(value, "")) {
             return 0;
@@ -389,6 +393,7 @@ public class CpuFrequencyUtils {
     }
 
     public void setExynosHmpDown(int down) {
+        if (isSamsungA55Device()) return;
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 /sys/kernel/hmp/down_threshold;");
         commands.add("echo " + down + " > /sys/kernel/hmp/down_threshold;");
@@ -396,11 +401,13 @@ public class CpuFrequencyUtils {
     }
 
     public boolean getExynosBooster() {
+        if (isSamsungA55Device()) return false;
         String value = KernelProrp.INSTANCE.getProp("/sys/kernel/hmp/boost").trim().toLowerCase();
         return Objects.equals(value, "1") || Objects.equals(value, "true") || Objects.equals(value, "enabled");
     }
 
     public void setExynosBooster(boolean hotplug) {
+        if (isSamsungA55Device()) return;
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 /sys/kernel/hmp/boost");
         commands.add("echo " + (hotplug ? 1 : 0) + " > /sys/kernel/hmp/boost");
@@ -408,11 +415,13 @@ public class CpuFrequencyUtils {
     }
 
     public boolean getExynosHotplug() {
+        if (isSamsungA55Device()) return false;
         String value = KernelProrp.INSTANCE.getProp("/sys/devices/system/cpu/cpuhotplug/enabled").trim().toLowerCase();
         return Objects.equals(value, "1") || Objects.equals(value, "true") || Objects.equals(value, "enabled");
     }
 
     public void setExynosHotplug(boolean hotplug) {
+        if (isSamsungA55Device()) return;
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 /sys/devices/system/cpu/cpuhotplug/enabled;");
         commands.add("echo " + (hotplug ? 1 : 0) + " > /sys/devices/system/cpu/cpuhotplug/enabled;");
@@ -503,10 +512,12 @@ public class CpuFrequencyUtils {
 
     // /sys/devices/system/cpu/cpuhotplug
     public boolean exynosCpuhotplugSupport() {
+        if (isSamsungA55Device()) return false;
         return new File("/sys/devices/system/cpu/cpuhotplug").exists();
     }
 
     public boolean exynosHMP() {
+        if (isSamsungA55Device()) return false;
         return new File("/sys/kernel/hmp/down_threshold").exists() && new File("/sys/kernel/hmp/up_threshold").exists() && new File("/sys/kernel/hmp/boost").exists();
     }
 
