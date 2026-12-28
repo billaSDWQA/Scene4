@@ -3,6 +3,7 @@ package com.omarea.vtools.activities
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -40,6 +41,7 @@ class ActivityCpuControl : ActivityBase() {
     private var supportedGPU = false
     private var adrenoGPU = false
     private var a55GPU = false
+    private var a55Device = false
     private var a55GpuMinWritable = false
     private var a55GpuMaxWritable = false
     private var a55GpuGovernorWritable = false
@@ -57,6 +59,8 @@ class ActivityCpuControl : ActivityBase() {
     var qualcommThermalSupported: Boolean = false
 
     private fun initData() {
+        a55Device = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                Build.MODEL.equals("SM-A5560", ignoreCase = true)
         clusterCount = CpuFrequencyUtil.getClusterInfo().size
         for (cluster in 0 until clusterCount) {
             cluterFreqs.put(cluster, CpuFrequencyUtil.getAvailableFrequencies(cluster))
@@ -93,6 +97,16 @@ class ActivityCpuControl : ActivityBase() {
 
         handler.post {
             try {
+                if (a55Device) {
+                    // A55 core hotplug and legacy cpuset nodes have not been
+                    // validated on the live device; hide controls rather than
+                    // presenting no-op or potentially unrelated legacy actions.
+                    cpu_cores.visibility = View.GONE
+                    cpuset_bg.visibility = View.GONE
+                    cpuset_system_bg.visibility = View.GONE
+                    cpuset_foreground.visibility = View.GONE
+                    cpuset_top_app.visibility = View.GONE
+                }
                 if (exynosHMP || exynosCpuhotplugSupport) {
                     cpu_exynos.visibility = View.VISIBLE
                     exynos_cpuhotplug.isEnabled = exynosCpuhotplugSupport
@@ -386,6 +400,7 @@ class ActivityCpuControl : ActivityBase() {
     }
 
     private fun bindCpuSetConfig() {
+        if (a55Device) return
         cpuset_bg.setOnClickListener {
             bindCpuSetConfig(status.cpusetBackground, object: PickerCallback2 {
                 override fun onSelected(result: BooleanArray) {
