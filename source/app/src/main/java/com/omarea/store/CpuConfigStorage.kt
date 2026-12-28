@@ -143,6 +143,7 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
 
         val currentMin = GpuUtils.getMinFreq().trim()
         val currentMax = GpuUtils.getMaxFreq().trim()
+        val currentGovernor = GpuUtils.getGovernor().trim()
         try {
             val oldMin = currentMin.toLong()
             val oldMax = currentMax.toLong()
@@ -246,12 +247,53 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
             return false
         }
 
-        if (governor.isNotEmpty() && governor != GpuUtils.getGovernor()) {
-            if (!GpuUtils.setA55Governor(governor)) return false
+        if (governor.isNotEmpty() && governor != GpuUtils.getGovernor().trim()) {
+            if (!GpuUtils.setA55Governor(governor)) {
+                restoreA55GpuSnapshot(currentMin, currentMax, currentGovernor)
+                return false
+            }
         }
-        return (targetMin.isEmpty() || targetMin == GpuUtils.getMinFreq().trim()) &&
+        val verified = (targetMin.isEmpty() || targetMin == GpuUtils.getMinFreq().trim()) &&
                 (targetMax.isEmpty() || targetMax == GpuUtils.getMaxFreq().trim()) &&
                 (governor.isEmpty() || governor == GpuUtils.getGovernor().trim())
+        if (!verified) {
+            restoreA55GpuSnapshot(currentMin, currentMax, currentGovernor)
+            return false
+        }
+        return true
+    }
+
+    private fun restoreA55GpuSnapshot(oldMin: String, oldMax: String, oldGovernor: String): Boolean {
+        var restored = true
+        try {
+            val currentMin = GpuUtils.getMinFreq().trim().toLong()
+            val currentMax = GpuUtils.getMaxFreq().trim().toLong()
+            val targetMin = oldMin.toLong()
+            val targetMax = oldMax.toLong()
+            if (targetMin > currentMax) {
+                if (GpuUtils.getMaxFreq().trim() != oldMax) restored = GpuUtils.setA55MaxFreq(oldMax) && restored
+                if (GpuUtils.getMinFreq().trim() != oldMin) restored = GpuUtils.setA55MinFreq(oldMin) && restored
+            } else if (targetMax < currentMin) {
+                if (GpuUtils.getMinFreq().trim() != oldMin) restored = GpuUtils.setA55MinFreq(oldMin) && restored
+                if (GpuUtils.getMaxFreq().trim() != oldMax) restored = GpuUtils.setA55MaxFreq(oldMax) && restored
+            } else {
+                if (GpuUtils.getMinFreq().trim() != oldMin) restored = GpuUtils.setA55MinFreq(oldMin) && restored
+                if (GpuUtils.getMaxFreq().trim() != oldMax) restored = GpuUtils.setA55MaxFreq(oldMax) && restored
+            }
+        } catch (ignored: NumberFormatException) {
+            restored = false
+        }
+        if (oldGovernor.isNotEmpty() && GpuUtils.getGovernor().trim() != oldGovernor) {
+            restored = GpuUtils.setA55Governor(oldGovernor) && restored
+        }
+        restored = restored &&
+                oldMin == GpuUtils.getMinFreq().trim() &&
+                oldMax == GpuUtils.getMaxFreq().trim() &&
+                (oldGovernor.isEmpty() || oldGovernor == GpuUtils.getGovernor().trim())
+        if (!restored) {
+            android.util.Log.e("Scene4-A55", "GPU profile rollback could not be fully verified")
+        }
+        return restored
     }
 
     private fun removeCache(name: String) {
