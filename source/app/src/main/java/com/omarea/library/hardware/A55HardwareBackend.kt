@@ -282,7 +282,23 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             done
 
             for zone in /sys/class/thermal/thermal_zone*; do
-                [ -d "${'
+                [ -d "${'$'}zone" ] || continue
+                probe_node "${'$'}zone/type"
+                probe_node "${'$'}zone/temp"
+                for trip_temp in "${'$'}zone"/trip_point_*_temp; do
+                    [ -r "${'$'}trip_temp" ] || continue
+                    probe_node "${'$'}trip_temp"
+                    probe_node "${'$'}{trip_temp%_temp}_type"
+                done
+            done
+
+            # Read cooling state for diagnostics; never write cooling-device nodes.
+            for cooling in /sys/class/thermal/cooling_device*; do
+                [ -d "${'$'}cooling" ] || continue
+                probe_node "${'$'}cooling/type"
+                probe_node "${'$'}cooling/cur_state"
+                probe_node "${'$'}cooling/max_state"
+            done
 
             probe_node /sys/devices/system/cpu/online
             probe_node /sys/devices/system/cpu/present
