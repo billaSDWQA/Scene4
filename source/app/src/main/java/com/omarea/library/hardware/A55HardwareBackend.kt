@@ -256,8 +256,116 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
 
             # GPU entries are candidates observed in an earlier session; existence and
             # permissions are rechecked every time. No frequency or governor is changed.
-            for p in /sys/kernel/gpu/gpu_available_governor /sys/kernel/gpu/gpu_governor /sys/kernel/gpu/gpu_freq_table /sys/kernel/gpu/gpu_clock /sys/kernel/gpu/gpu_min_clock /sys/kernel/gpu/gpu_max_clock; do
-                probe_node "${'$'}p"
+            for p in /sys/kernel/gpu/gpu_available_governor /sys/kernel/gpu/gpu_governor /sys/kernel/gpu/gpu_freq_table /sys/kernel/gpu/gpu_clock /sys/kernel/gpu/gpu_min_clock /sys/kernel/gpu/gpu_max_clock /sys/kernel/gpu/gpu_busy /sys/kernel/gpu/gpu_utilization; do
+                probe_node "${'
+            for zone in /sys/class/thermal/thermal_zone*; do
+                [ -d "${'$'}zone" ] || continue
+                probe_node "${'$'}zone/type"
+                probe_node "${'$'}zone/temp"
+            done
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/memory
+
+            # Two read-only /proc/stat samples provide a 250 ms CPU load estimate.
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}p"
+            done
+
+            # Search available GPU/devfreq classes without assuming the driver name.
+            for devfreq in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali* /sys/class/devfreq/*g3d*; do
+                [ -d "${'
+            for zone in /sys/class/thermal/thermal_zone*; do
+                [ -d "${'$'}zone" ] || continue
+                probe_node "${'$'}zone/type"
+                probe_node "${'$'}zone/temp"
+            done
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/memory
+
+            # Two read-only /proc/stat samples provide a 250 ms CPU load estimate.
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}devfreq" ] || continue
+                for key in cur_freq available_frequencies governor available_governors min_freq max_freq gpu_load load utilization utilisation busy; do
+                    probe_node "${'
+            for zone in /sys/class/thermal/thermal_zone*; do
+                [ -d "${'$'}zone" ] || continue
+                probe_node "${'$'}zone/type"
+                probe_node "${'$'}zone/temp"
+            done
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/memory
+
+            # Two read-only /proc/stat samples provide a 250 ms CPU load estimate.
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}devfreq/${'
+            for zone in /sys/class/thermal/thermal_zone*; do
+                [ -d "${'$'}zone" ] || continue
+                probe_node "${'$'}zone/type"
+                probe_node "${'$'}zone/temp"
+            done
+
+            probe_node /sys/devices/system/cpu/online
+            probe_node /sys/devices/system/cpu/present
+            probe_node /proc/meminfo
+            probe_node /proc/pressure/memory
+
+            # Two read-only /proc/stat samples provide a 250 ms CPU load estimate.
+            printf '__CPU_STAT_FIRST_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_FIRST_END__\n'
+            sleep 0.25
+            printf '__CPU_STAT_SECOND_BEGIN__\n'
+            grep '^cpu' /proc/stat 2>/dev/null
+            printf '__CPU_STAT_SECOND_END__\n'
+
+            printf '__A55_PROBE_END__\n'
+        """
+    }
+}
+}key"
+                done
             done
 
             # Thermal zones are enumerated dynamically and remain labelled by their own type.

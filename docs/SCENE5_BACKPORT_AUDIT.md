@@ -1,6 +1,6 @@
 # Scene5 Backport Audit — Scene 4.7.3 Base
 
-**Status:** Source comparison completed; no Scene5 code has been copied into the app yet.  
+**Status:** Official 4.7.3 source integrity verified; selected Scene5 improvements and A55 read-only modules implemented on the feature branch.  
 **Base:** Official Scene 4.7.3 release tag  
 **Base commit:** `6c66b8de7d29b19ff3a16cd7bce86cb430717066`  
 **Reference branch:** `scene5`  
@@ -30,7 +30,7 @@ Scene5 removes that permission-granting helper from `CheckRootStatus` and adds:
 
 Scene5's `ActivityStartSplash.kt` calls `GeneralPermissions(activity).grantPermissions()` only when `hasRoot` is true. Its permission stage also moves from a raw background `Thread` to a Main-dispatcher coroutine and chooses root-based vs user-mediated WriteSettings authorization.
 
-**Backport decision:** Keep the 4.7.3 Root checker and its existing public entrypoints. Add the extracted permission service as a separate class, then update only the permission-stage call site after verifying every caller. Do not replace the entire splash activity with Scene5's version, because that file also contains unrelated startup and UI changes.
+**Backport implemented:** Kept the 4.7.3 Root checker and its existing public entrypoints. Added the extracted permission service as a separate class, updated only the permission-stage call site, and retained the existing background-thread startup flow. The rest of the splash activity remains Scene4.
 
 ## 3. Shell API addition
 
@@ -41,7 +41,7 @@ Scene5 adds:
 
 The overload runs the existing command path and translates returned rows through the resource resolver. It does not replace the shell process, root prompt, locking, timeout, or output markers.
 
-**Backport decision:** This is an additive API candidate. Before copying it, confirm the 4.7.3 tree already contains the exact `ResourceStringResolver` base type and check whether any existing overload/signature conflicts exist.
+**Backport implemented:** Added `ResourceStringResolver.kt`, `ShellTranslation.kt`, and an additive `KeepShell.doCmdSync(String, ShellTranslation)` overload. The original one-argument API and persistent shell implementation remain intact.
 
 ## 4. Hardware-related additions in Scene5
 
@@ -57,7 +57,7 @@ These are useful reference points, but they are **not** a complete hardware-cont
 - `HardwareInfo` does not define an Exynos 1480 / Xclipse 530 node profile.
 - Neither file proves that a sysfs node is writable on the A55.
 
-**Backport decision:** Reuse the useful identity-detection concepts only behind the separate A55 backend. Keep live node discovery, utilization-source validation, capability checks, snapshot-before-write, read-back, and rollback in the A55 implementation. Do not label GL renderer data as GPU load.
+**Backport implemented:** Added the upstream `GpuInfo.java` OpenGL renderer query and connected it to the existing home GPU card. Added a separate `A55HardwareBackend` for live read-only node discovery. The GL renderer string is identification metadata only and is not labelled as GPU load.
 
 ## 5. Planned transplant order
 
@@ -146,3 +146,21 @@ Validation still required: cloud Android build and runtime checks on an actual r
 - The shell command no longer uses `exit`, preserving the app's shared persistent Root shell session.
 - Provider-specific behavior can be extended with KernelSU/APatch implementations later without replacing the screen or existing Scene4 Root APIs.
 - The interface remains read-only: no module installation, execution, disable, removal, or file mutation.
+
+
+## 14. Current import and backport verification
+
+- Rechecked the source tree against upstream tag `6c66b8de7d29b19ff3a16cd7bce86cb430717066`.
+- Upstream tracked blobs: **1,593**.
+- Files under `source/`: **1,603**.
+- Missing upstream files: **0**.
+- Extra files: **10**, all added by this port.
+- Changed upstream-path files: **10**, each is an intentional permission, shell API, home GPU identity, navigation, build repository, or manifest/string integration change.
+- Upstream `LICENSE` is present unchanged.
+- The original Scene4 UI and extension points remain the base; changes are additive except for the narrowly scoped permission call and home GPU identity display.
+
+## 15. Cloud build evidence
+
+- Feature commit `2f38241630a773dd0712f37f043c650535198608` built successfully in GitHub Actions run `52200354776` and uploaded artifact `18010549664`.
+- A55 read-only backend-only commit `6d3264926e498daf5e35c6b7a11bfc280c960d94` built successfully in run `52200138672`, artifact `18011273684`.
+- These runs validate their exact commit SHAs only. Newer CPU telemetry commits require their own build confirmation.
