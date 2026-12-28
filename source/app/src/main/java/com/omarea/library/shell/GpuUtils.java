@@ -58,7 +58,9 @@ public class GpuUtils {
     }
 
     public static String getGpuFreq() {
-        // A missing node may only mean root has not been granted yet. Retry discovery\n        // instead of permanently caching an empty command on the first launch.\n        if (GPU_FREQ_CMD == null || GPU_FREQ_CMD.isEmpty()) {
+        // A missing node may only mean root has not been granted yet. Retry discovery.
+        // instead of permanently caching an empty command on the first launch.
+        if (GPU_FREQ_CMD == null || GPU_FREQ_CMD.isEmpty()) {
             if (isSamsungA55Model()) {
                 // Xclipse A55 uses gpu_clock; do not accidentally select a
                 // generic cur_freq node if a different driver exposes one.
