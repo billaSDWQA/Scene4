@@ -119,3 +119,12 @@ Validation still required: cloud Android build and runtime checks on an actual r
 - Kept the Scene4 public `getPermission` and `setPermission` methods as compatibility aliases.
 - Startup now attempts the Root app-op grant only after Root has already been verified. The shell operation remains on the existing worker thread; UI fallback is posted to the main thread.
 - Permission success is checked again after the Root command. Failure falls back to the original user-facing settings screen.
+
+
+## 11. GPU renderer identification
+
+- Backported Scene5's `GpuInfo` OpenGL query and attached it to the existing Scene4 home GPU card.
+- The page now displays the GL vendor, renderer string and GL version when the temporary context probe completes.
+- The existing GPU frequency/load probes and original CPU/GPU card layout are retained.
+- This is identification metadata only. It is not treated as a GPU utilisation sensor, sysfs node, or permission/write capability check.
+- The Scene5 Magisk-Modules-Repo downloader is intentionally not copied unchanged: Magisk's original centralized repository was deprecated by the Magisk project, and a GitHub source ZIP is not necessarily a Magisk-installable module package. A replacement should use a maintained, validated catalogue and must never auto-flash a downloaded ZIP.

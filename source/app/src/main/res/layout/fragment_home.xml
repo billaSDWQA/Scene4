@@ -224,11 +224,18 @@
                     </FrameLayout>
 
                     <LinearLayout
+                        android:id="@+id/home_gpu"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:layout_weight="1"
                         android:orientation="vertical">
+
+                        <FrameLayout
+                            android:id="@+id/home_gpu_info"
+                            android:layout_width="1dp"
+                            android:layout_height="1dp"
+                            android:alpha="0.05" />
 
                         <TextView
                             android:id="@+id/home_gpu_freq"
@@ -246,6 +253,14 @@
                             android:layout_gravity="center_vertical"
                             android:layout_marginTop="3dp"
                             android:text="- %" />
+
+                        <TextView
+                            android:id="@+id/home_gpu_info_text"
+                            style="@style/textSmall"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:textSize="10dp" />
                     </LinearLayout>
                 </LinearLayout>
 
