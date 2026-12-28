@@ -128,12 +128,20 @@ class A55PerformanceController(context: Context) {
             if (gpuGovernor.isNotBlank() && gpuGovernor in GpuUtils.getGovernors()) {
                 if (!GpuUtils.setA55Governor(gpuGovernor)) failed = true
             }
-            if (!GpuUtils.setA55MaxFreq(gpuMax.toString())) {
-                // A no-op is acceptable only when the requested value is already active.
-                if (GpuUtils.getMaxFreq().trim().toLongOrNull() != gpuMax) failed = true
-            }
-            if (!GpuUtils.setA55MinFreq(gpuMin.toString())) {
-                if (GpuUtils.getMinFreq().trim().toLongOrNull() != gpuMin) failed = true
+            // The driver rejects max_clock <= current min_clock. Lower the
+            // floor first when entering a cooler power/thermal envelope.
+            val currentGpuMin = GpuUtils.getMinFreq().trim().toLongOrNull()
+            if (currentGpuMin == null) {
+                failed = true
+            } else {
+                if (currentGpuMin >= gpuMax && currentGpuMin != gpuMin) {
+                    if (!GpuUtils.setA55MinFreq(gpuMin.toString()) &&
+                        GpuUtils.getMinFreq().trim().toLongOrNull() != gpuMin) failed = true
+                }
+                if (!GpuUtils.setA55MaxFreq(gpuMax.toString()) &&
+                    GpuUtils.getMaxFreq().trim().toLongOrNull() != gpuMax) failed = true
+                if (!GpuUtils.setA55MinFreq(gpuMin.toString()) &&
+                    GpuUtils.getMinFreq().trim().toLongOrNull() != gpuMin) failed = true
             }
         } else {
             failed = true
