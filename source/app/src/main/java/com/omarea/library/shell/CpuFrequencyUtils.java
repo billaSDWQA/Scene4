@@ -48,11 +48,25 @@ public class CpuFrequencyUtils {
         }
 
         int count = discoveredClusters.size();
+        ArrayList<String> policyPaths = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            if (cpuStatus.cpuClusterStatuses.get(i) == null) {
+                android.util.Log.w("Scene4-A55",
+                        "CPU profile skipped: a cluster entry is missing");
+                return commands;
+            }
+            String policy = getA55PolicyPath(i);
+            if (policy.isEmpty()) {
+                android.util.Log.w("Scene4-A55",
+                        "CPU profile skipped: a live cluster has no unique policy mapping");
+                return commands;
+            }
+            policyPaths.add(policy);
+        }
+
         for (int i = 0; i < count; i++) {
             CpuClusterStatus config = cpuStatus.cpuClusterStatuses.get(i);
-            String policy = getA55PolicyPath(i);
-            if (config == null || policy.isEmpty()) continue;
-
+            String policy = policyPaths.get(i);
             if (A55PolicySafety.isValidGovernor(config.governor)) {
                 addA55PolicyCommand(commands, policy, "scaling_governor",
                         config.governor, "scaling_available_governors");
