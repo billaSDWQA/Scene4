@@ -431,39 +431,6 @@ class FragmentHome : androidx.fragment.app.Fragment() {
     }
 
     private fun installConfig(toMode: String) {
-        if (a55Device) {
-            val storedMode = if (toMode == ModeSwitcher.POWERSAVE) ModeSwitcher.POWERSAVE else ModeSwitcher.FAST
-            // Disable the legacy dynamic-response loop; ModeSwitcher routes this
-            // existing Scene action through the verified A55 adaptive adapter.
-            if (globalSPF.getBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL,
-                            SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL_DEFAULT)) {
-                globalSPF.edit().putBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL, false).apply()
-                EventBus.publish(EventType.SCENE_CONFIG)
-            }
-            val progressBarDialog = ProgressBarDialog(this.activity!!, "a55-mode-switch")
-            progressBarDialog.showDialog(getString(R.string.please_wait))
-            GlobalScope.launch(Dispatchers.Main) {
-                try {
-                    modeSwitcher.setCurrent("", "")
-                    toggleMode(modeSwitcher, storedMode).await()
-                    if (ModeSwitcher.getCurrentPowerMode() != storedMode) {
-                        throw IllegalStateException("A55 CPU/GPU live read-back did not confirm the selected mode")
-                    }
-                    globalSPF.edit().putString(SpfConfig.GLOBAL_SPF_POWERCFG, storedMode).apply()
-                    setModeState()
-                    maxFreqs.clear()
-                    minFreqs.clear()
-                    updateInfo()
-                } catch (ex: Exception) {
-                    Toast.makeText(context, "A55 調度啟動失敗：" + (ex.message ?: ex.javaClass.simpleName),
-                            Toast.LENGTH_LONG).show()
-                } finally {
-                    progressBarDialog.hideDialog()
-                }
-            }
-            return
-        }
-
         val dynamic = AccessibleServiceHelper().serviceRunning(context!!) && spf.getBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL, SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL_DEFAULT)
         if (!dynamic && ModeSwitcher.getCurrentPowerMode() == toMode) {
             modeSwitcher.setCurrent("", "")
