@@ -83,6 +83,12 @@ class ActivityCpuControl : ActivityBase() {
             adrenoGovernors = GpuUtils.getGovernors()
             adrenoFreqs = GpuUtils.getAvailableFreqs()
             adrenoPLevels = GpuUtils.getAdrenoGPUPowerLevels()
+            if (a55GPU) {
+                // Do not expose empty pickers when a candidate table cannot be read.
+                a55GpuMinWritable = a55GpuMinWritable && adrenoFreqs.isNotEmpty()
+                a55GpuMaxWritable = a55GpuMaxWritable && adrenoFreqs.isNotEmpty()
+                a55GpuGovernorWritable = a55GpuGovernorWritable && adrenoGovernors.isNotEmpty()
+            }
         }
 
         handler.post {
