@@ -54,7 +54,7 @@ jobs:
 
       - name: Configure runner SDK path
         run: |
-          printf 'sdk.dir=%s\\n' "$ANDROID_SDK_ROOT" > source/local.properties
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > source/local.properties
           # Install the Android SDK package whose CMake binary version is 3.10.2.
           # This matches the original Scene4 app/build.gradle declaration.
           chmod +x source/gradlew
