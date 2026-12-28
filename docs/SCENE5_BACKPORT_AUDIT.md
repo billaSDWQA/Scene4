@@ -77,3 +77,14 @@ These are useful reference points, but they are **not** a complete hardware-cont
 - Every hardware write must be opt-in, range-checked, snapshotted, read back, and reversible.
 
 This audit records verified source differences and the intended selective backport. It is not evidence that the source archive has already been imported or that the app has compiled.
+
+## 7. Import integrity check
+
+The first cloud import job completed successfully and created `source/`. A path-by-path comparison against the upstream 4.7.3 Git tree then found one omitted tracked source file: `app/build.gradle`. The reason is that the upstream `source/.gitignore` itself lists `app/build.gradle`, so a normal `git add source` silently skipped it.
+
+The import workflow has been corrected to:
+- add any missing upstream files without overwriting existing files (`rsync --ignore-existing`);
+- explicitly force-add `source/app/build.gradle`;
+- skip the commit cleanly when there is nothing new to add.
+
+The source import is considered complete only after a fresh tree comparison reports no missing or extra paths. A successful workflow run alone is not sufficient proof of a complete import.
