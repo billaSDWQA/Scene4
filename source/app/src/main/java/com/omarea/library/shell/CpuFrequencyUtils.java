@@ -158,6 +158,35 @@ public class CpuFrequencyUtils {
         return commands;
     }
 
+    /**
+     * Verify every requested A55 CPU profile value from live policy nodes.
+     * Empty profile fields are intentionally left unchanged.
+     */
+    public boolean verifyA55CpuProfile(CpuStatus cpuStatus) {
+        if (!isSamsungA55Device()) return true;
+        if (cpuStatus == null || cpuStatus.cpuClusterStatuses == null) return false;
+        if (cpuStatus.cpuClusterStatuses.isEmpty()) return true;
+        ArrayList<String[]> clusters = getClusterInfo();
+        if (clusters.isEmpty() || cpuStatus.cpuClusterStatuses.size() != clusters.size()) return false;
+
+        for (int i = 0; i < clusters.size(); i++) {
+            CpuClusterStatus config = cpuStatus.cpuClusterStatuses.get(i);
+            String policy = getA55PolicyPath(i);
+            if (config == null || policy.isEmpty()) return false;
+
+            String requestedMin = config.min_freq == null ? "" : config.min_freq.trim();
+            String requestedMax = config.max_freq == null ? "" : config.max_freq.trim();
+            String requestedGovernor = config.governor == null ? "" : config.governor.trim();
+            if (!requestedMin.isEmpty() &&
+                    !requestedMin.equals(readA55PolicyValue(i, "scaling_min_freq"))) return false;
+            if (!requestedMax.isEmpty() &&
+                    !requestedMax.equals(readA55PolicyValue(i, "scaling_max_freq"))) return false;
+            if (!requestedGovernor.isEmpty() &&
+                    !requestedGovernor.equals(readA55PolicyValue(i, "scaling_governor"))) return false;
+        }
+        return true;
+    }
+
     private void addA55PolicyCommand(ArrayList<String> commands, String policy,
                                      String node, String value, String allowNode) {
         String command = buildA55PolicyWrite(policy, node, value, allowNode);
