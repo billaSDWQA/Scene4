@@ -50,7 +50,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="停止/還原" />
+                android:text="均衡" />
         </LinearLayout>
         <Button
             android:id="@+id/a55_hardware_refresh"
@@ -66,7 +66,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:padding="8dp"
-            android:text="調度狀態：尚未啟動" />
+            android:text="尚未執行 A55 Scene 模式" />
 
         <TextView
             style="@style/textSmall"

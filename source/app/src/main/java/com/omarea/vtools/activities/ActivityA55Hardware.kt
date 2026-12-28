@@ -4,10 +4,12 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import com.omarea.vtools.services.A55PerformanceService
 import android.widget.Button
 import android.widget.TextView
 import com.omarea.library.hardware.A55HardwareBackend
+import com.omarea.library.hardware.A55OfficialModeAdapter
+import com.omarea.scene_mode.CpuConfigInstaller
+import com.omarea.scene_mode.ModeSwitcher
 import com.omarea.library.hardware.A55HardwareSnapshot
 import com.omarea.library.hardware.HardwareProbeStatus
 import com.omarea.vtools.R
@@ -17,8 +19,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A55-only, read-only hardware diagnostics screen.
- * It never writes to sysfs/procfs nodes.
+ * A55 diagnostics screen. Mode buttons delegate to Scene's single official
+ * dispatcher; hardware telemetry reads remain read-only.
  */
 class ActivityA55Hardware : ActivityBase() {
     private lateinit var statusView: TextView
@@ -29,21 +31,7 @@ class ActivityA55Hardware : ActivityBase() {
     private val statusPoll = object : Runnable {
         override fun run() {
             if (isFinishing || isDestroyed) return
-            val prefs = getSharedPreferences(A55PerformanceService.PREFS, MODE_PRIVATE)
-            val mode = prefs.getString(A55PerformanceService.KEY_MODE, null)
-            val status = prefs.getString(A55PerformanceService.KEY_STATUS, null)
-            val modeLabel = when (mode) {
-                A55PerformanceService.MODE_POWER_SAVE -> "省電"
-                A55PerformanceService.MODE_BALANCED -> "均衡"
-                A55PerformanceService.MODE_PERFORMANCE -> "性能"
-                A55PerformanceService.MODE_AGGRESSIVE -> "激進"
-                else -> null
-            }
-            controllerStatus.text = if (modeLabel != null) {
-                "模式：$modeLabel\n" + (status ?: "等待控制器回報")
-            } else {
-                "調度狀態：尚未啟動"
-            }
+            controllerStatus.text = A55OfficialModeAdapter.getLastApplyReport()
             statusHandler.postDelayed(this, 2500L)
         }
     }
@@ -54,7 +42,7 @@ class ActivityA55Hardware : ActivityBase() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_a55_hardware)
         setBackArrow()
-        title = "A55 雙模式調度"
+        title = "A55 Scene 模式與硬體監控"
 
         statusView = findViewById(R.id.a55_hardware_status)
         reportView = findViewById(R.id.a55_hardware_report)
@@ -64,19 +52,29 @@ class ActivityA55Hardware : ActivityBase() {
         refreshButton.setOnClickListener { refreshSnapshot() }
 
         findViewById<Button>(R.id.a55_power_save).setOnClickListener {
-            A55PerformanceService.start(this, false)
-            Toast.makeText(this, "已啟動省電調度", Toast.LENGTH_SHORT).show()
+            applySceneMode("powersave")
         }
         findViewById<Button>(R.id.a55_aggressive).setOnClickListener {
-            A55PerformanceService.start(this, true)
-            Toast.makeText(this, "已啟動激進動態調度", Toast.LENGTH_SHORT).show()
+            applySceneMode("fast")
         }
         findViewById<Button>(R.id.a55_stop).setOnClickListener {
-            A55PerformanceService.stop(this)
-            Toast.makeText(this, "正在停止並還原原始參數", Toast.LENGTH_SHORT).show()
+            applySceneMode("balance")
         }
 
         refreshSnapshot()
+    }
+
+    private fun applySceneMode(mode: String) {
+        val source = ModeSwitcher.getCurrentSource()
+        if (source != ModeSwitcher.SOURCE_SCENE_ACTIVE &&
+            source != ModeSwitcher.SOURCE_SCENE_CONSERVATIVE) {
+            if (!CpuConfigInstaller().installOfficialConfig(this, active = true)) {
+                Toast.makeText(this, "A55 官方模式初始化失敗：Root 或硬體節點檢查未通過", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
+        ModeSwitcher().executePowercfgMode(mode, "")
+        controllerStatus.text = A55OfficialModeAdapter.getLastApplyReport()
     }
 
     private fun refreshSnapshot() {

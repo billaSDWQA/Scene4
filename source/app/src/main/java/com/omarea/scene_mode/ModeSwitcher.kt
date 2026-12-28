@@ -221,11 +221,20 @@ open class ModeSwitcher {
             val isStructuredCustomProfile = source == SOURCE_SCENE_CUSTOM
             val isA55OfficialSource = source == SOURCE_SCENE_ACTIVE || source == SOURCE_SCENE_CONSERVATIVE
             if (isA55 && isA55OfficialSource) {
+                Log.i("Scene-A55", "Official mode dispatch: mode=" + mode + " source=" + source)
+                if (!com.omarea.vtools.services.A55PerformanceService.stopAndRestore(Scene.context)) {
+                    Log.e("Scene-A55", "Legacy A55 controller baseline restore failed; dispatch aborted")
+                    Scene.toast("A55 舊版調度尚未還原，已阻止新模式覆寫。", android.widget.Toast.LENGTH_LONG)
+                    return this
+                }
                 if (com.omarea.library.hardware.A55OfficialModeAdapter.apply(mode, source)) {
                     setCurrentPowercfg(mode)
+                    Scene.toast(com.omarea.library.hardware.A55OfficialModeAdapter.getLastApplyReport(),
+                        android.widget.Toast.LENGTH_LONG)
                 } else {
-                    Log.w("Scene-A55", "Official mode failed A55 live hardware read-back: " + mode)
-                    Scene.toast("A55 模式套用失敗，硬體讀回驗證未通過。", android.widget.Toast.LENGTH_SHORT)
+                    val detail = com.omarea.library.hardware.A55OfficialModeAdapter.getLastApplyReport()
+                    Log.w("Scene-A55", "Official mode failed A55 live hardware read-back: " + detail)
+                    Scene.toast(detail, android.widget.Toast.LENGTH_LONG)
                 }
                 return this
             }

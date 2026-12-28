@@ -41,49 +41,16 @@ class A55PerformanceService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        lastStartId = startId
-        if (intent?.action == ACTION_STOP) {
-            getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putBoolean(KEY_ENABLED, false).commit()
-            running = false
-            stopStartId = startId
-            startForeground(NOTIFICATION_ID, notification("正在還原啟動前硬體參數…"))
-            ensureWorker()
-            handler?.removeCallbacks(tick)
-            handler?.removeCallbacks(restoreTask)
-            handler?.post(restoreTask)
-            return START_NOT_STICKY
-        }
-
-        val preferences = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (!preferences.getBoolean(KEY_ENABLED, false)) {
-            // Migration safety: an older sticky service may restart without the
-            // explicit enabled flag. Restore its old baseline before exiting.
-            running = false
-            stopStartId = startId
-            startForeground(NOTIFICATION_ID, notification("Restoring previous A55 controller state…"))
-            ensureWorker()
-            handler?.removeCallbacks(tick)
-            handler?.removeCallbacks(restoreTask)
-            handler?.post(restoreTask)
-            return START_NOT_STICKY
-        }
-        val requested = intent?.getStringExtra(EXTRA_MODE)
-        val persisted = preferences.getString(KEY_MODE, MODE_POWER_SAVE)
-        mode = when (requested ?: persisted) {
-            MODE_BALANCED -> A55PerformanceController.Mode.BALANCED
-            MODE_PERFORMANCE -> A55PerformanceController.Mode.PERFORMANCE
-            MODE_AGGRESSIVE -> A55PerformanceController.Mode.AGGRESSIVE
-            else -> A55PerformanceController.Mode.POWER_SAVE
-        }
-        startForeground(NOTIFICATION_ID, notification("Starting A55 controller…"))
-        if (!running) {
-            running = true
-            ensureWorker()
-            handler?.removeCallbacks(restoreTask)
-            handler?.post(tick)
-        }
-        return START_STICKY
+        stopStartId = startId
+        // Legacy service starts are now restore-only; it must never compete with Scene modes.
+        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putBoolean(KEY_ENABLED, false).commit()
+        startForeground(NOTIFICATION_ID, notification("正在還原舊版 A55 調度參數…"))
+        ensureWorker()
+        handler?.removeCallbacks(tick)
+        handler?.removeCallbacks(restoreTask)
+        handler?.post(restoreTask)
+        return START_NOT_STICKY
     }
 
     private val tick = object : Runnable {
