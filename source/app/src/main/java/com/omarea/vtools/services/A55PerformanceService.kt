@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
+import android.os.Looper
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import com.omarea.library.hardware.A55PerformanceController
@@ -22,9 +23,12 @@ import com.omarea.vtools.R
 class A55PerformanceService : Service() {
     private var worker: HandlerThread? = null
     private var handler: Handler? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var stopStartId = 0
     private lateinit var controller: A55PerformanceController
     @Volatile private var mode = A55PerformanceController.Mode.POWER_SAVE
     @Volatile private var running = false
+    @Volatile private var lastStartId = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -33,15 +37,16 @@ class A55PerformanceService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStartId = startId
         if (intent?.action == ACTION_STOP) {
             running = false
-            handler?.removeCallbacksAndMessages(null)
-            Thread {
-                controller.restoreBaseline()
-                stopForeground(true)
-                stopSelf(startId)
-            }.start()
-            return START_NOT_STICKY
+            stopStartId = startId
+            startForeground(NOTIFICATION_ID, notification("正在還原啟動前硬體參數…"))
+            ensureWorker()
+            handler?.removeCallbacks(tick)
+            handler?.removeCallbacks(restoreTask)
+            handler?.post(restoreTask)
+            return START_STICKY
         }
 
         val requested = intent?.getStringExtra(EXTRA_MODE)
@@ -50,8 +55,8 @@ class A55PerformanceService : Service() {
         startForeground(NOTIFICATION_ID, notification("Starting A55 controller…"))
         if (!running) {
             running = true
-            worker = HandlerThread("Scene4-A55-Controller").also { it.start() }
-            handler = Handler(worker!!.looper)
+            ensureWorker()
+            handler?.removeCallbacks(restoreTask)
             handler?.post(tick)
         }
         return START_STICKY
@@ -75,11 +80,52 @@ class A55PerformanceService : Service() {
                     .putString(KEY_STATUS, text)
                     .putString(KEY_MODE, if (mode == A55PerformanceController.Mode.AGGRESSIVE) MODE_AGGRESSIVE else MODE_POWER_SAVE)
                     .apply()
+                if (!result.ok) {
+                    // A failed write/read-back must not be retried as a fresh tuning
+                    // cycle. Stop applying profiles and retry restoration instead.
+                    running = false
+                    stopStartId = lastStartId
+                    handler?.removeCallbacks(this)
+                    handler?.post(restoreTask)
+                    return
+                }
             } catch (ex: Exception) {
+                running = false
+                stopStartId = lastStartId
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                manager.notify(NOTIFICATION_ID, notification("Controller error: ${ex.javaClass.simpleName}"))
+                manager.notify(NOTIFICATION_ID, notification("Controller error: ${ex.javaClass.simpleName}; restoring original settings"))
+                handler?.removeCallbacks(this)
+                handler?.post(restoreTask)
+                return
             }
             handler?.postDelayed(this, INTERVAL_MS)
+        }
+    }
+
+    private fun ensureWorker() {
+        if (worker == null || handler == null) {
+            worker = HandlerThread("Scene4-A55-Controller").also { it.start() }
+            handler = Handler(worker!!.looper)
+        }
+    }
+
+    private val restoreTask = object : Runnable {
+        override fun run() {
+            val restored = try { controller.restoreBaseline() } catch (_: Exception) { false }
+            if (restored) {
+                getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(KEY_STATUS, "已停止；啟動前 CPU/GPU 參數已還原")
+                    .remove(KEY_MODE)
+                    .apply()
+                mainHandler.post {
+                    stopForeground(true)
+                    stopSelf(stopStartId)
+                }
+            } else {
+                val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+                manager.notify(NOTIFICATION_ID, notification("還原尚未完成；保留服務並於 3 秒後重試"))
+                handler?.postDelayed(this, RESTORE_RETRY_MS)
+            }
         }
     }
 
@@ -119,6 +165,7 @@ class A55PerformanceService : Service() {
         private const val CHANNEL_ID = "scene4_a55_adaptive"
         private const val NOTIFICATION_ID = 5504
         private const val INTERVAL_MS = 2500L
+        private const val RESTORE_RETRY_MS = 3000L
         const val PREFS = "a55_adaptive_service"
         const val KEY_STATUS = "status"
         const val KEY_MODE = "mode"
