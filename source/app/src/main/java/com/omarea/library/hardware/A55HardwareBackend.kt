@@ -69,8 +69,8 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
         if (!identity.isSamsungA5560()) {
             return A55HardwareSnapshot(HardwareProbeStatus.OTHER_DEVICE, identity)
         }
-        // The UI's cached root flag can become stale if the su process exits.
-        // Probe the persistent root shell at discovery time instead.
+        // The UI cached root flag can become stale when the su process exits.
+        // Check the persistent root shell immediately before discovery.
         val hasRoot = try {
             KeepShellPublic.checkRoot()
         } catch (ex: Exception) {
@@ -160,7 +160,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             value.setLength(0)
         }
 
-        output.replace("\\r", "").lineSequence().forEach { line ->
+        output.replace("\r", "").lineSequence().forEach { line ->
             when {
                 !inValue && line.startsWith("__NODE_BEGIN__") -> {
                     flush()
@@ -173,7 +173,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
                 inValue && line == "__NODE_VALUE_END__" -> inValue = false
                 !inValue && line == "__NODE_END__" -> flush()
                 inValue && line.startsWith("__NODE_DATA__") -> {
-                    if (value.isNotEmpty()) value.append('\\n')
+                    if (value.isNotEmpty()) value.append('\n')
                     value.append(line.removePrefix("__NODE_DATA__"))
                 }
             }
