@@ -39,7 +39,15 @@ public class CpuFrequencyUtils {
         ArrayList<String> commands = new ArrayList<>();
         if (cpuStatus == null || cpuStatus.cpuClusterStatuses == null) return commands;
 
-        int count = Math.min(getClusterInfo().size(), cpuStatus.cpuClusterStatuses.size());
+        ArrayList<String[]> discoveredClusters = getClusterInfo();
+        if (discoveredClusters.isEmpty() ||
+                cpuStatus.cpuClusterStatuses.size() != discoveredClusters.size()) {
+            android.util.Log.w("Scene4-A55",
+                    "CPU profile skipped: saved cluster count does not match live policy inventory");
+            return commands;
+        }
+
+        int count = discoveredClusters.size();
         for (int i = 0; i < count; i++) {
             CpuClusterStatus config = cpuStatus.cpuClusterStatuses.get(i);
             String policy = getA55PolicyPath(i);
