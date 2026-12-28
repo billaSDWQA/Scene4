@@ -44,7 +44,8 @@ class CpuConfigInstaller {
             context.getSharedPreferences(SpfConfig.GLOBAL_SPF, Context.MODE_PRIVATE)
                 .edit().putString(SpfConfig.GLOBAL_SPF_PROFILE_SOURCE, source).apply()
             ModeSwitcher().setCurrentPowercfg("")
-            removeCustomModes(context)
+            // Keep any existing user-created structured profiles; switching
+            // to the official A55 adapter must not delete saved configuration.
             return true
         }
         if (!dynamicSupport(context)) {
