@@ -179,14 +179,14 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             printf '__A55_PROBE_BEGIN__\n'
 
             probe_node() {
-                p="$1"
-                printf '__NODE_BEGIN__%s\n' "$p"
-                if [ -e "$p" ]; then
+                p="${'$'}1"
+                printf '__NODE_BEGIN__%s\n' "${'$'}p"
+                if [ -e "${'$'}p" ]; then
                     printf '__NODE_EXISTS__1\n'
-                    [ -r "$p" ] && printf '__NODE_READABLE__1\n'
-                    [ -w "$p" ] && printf '__NODE_WRITABLE__1\n'
+                    [ -r "${'$'}p" ] && printf '__NODE_READABLE__1\n'
+                    [ -w "${'$'}p" ] && printf '__NODE_WRITABLE__1\n'
                     printf '__NODE_VALUE_BEGIN__\n'
-                    cat "$p" 2>/dev/null
+                    cat "${'$'}p" 2>/dev/null
                     printf '\n__NODE_VALUE_END__\n'
                 fi
                 printf '__NODE_END__\n'
@@ -194,23 +194,23 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
 
             # CPU policy topology is discovered dynamically; no policy index is assumed.
             for policy in /sys/devices/system/cpu/cpufreq/policy*; do
-                [ -d "$policy" ] || continue
+                [ -d "${'$'}policy" ] || continue
                 for key in related_cpus affected_cpus scaling_available_governors scaling_governor scaling_available_frequencies scaling_min_freq scaling_max_freq scaling_cur_freq cpuinfo_min_freq cpuinfo_max_freq; do
-                    probe_node "$policy/$key"
+                    probe_node "${'$'}policy/${'$'}key"
                 done
             done
 
             # GPU entries are candidates observed in an earlier session; existence and
             # permissions are rechecked every time. No frequency or governor is changed.
             for p in /sys/kernel/gpu/gpu_available_governor /sys/kernel/gpu/gpu_governor /sys/kernel/gpu/gpu_freq_table /sys/kernel/gpu/gpu_clock /sys/kernel/gpu/gpu_min_clock /sys/kernel/gpu/gpu_max_clock; do
-                probe_node "$p"
+                probe_node "${'$'}p"
             done
 
             # Thermal zones are enumerated dynamically and remain labelled by their own type.
             for zone in /sys/class/thermal/thermal_zone*; do
-                [ -d "$zone" ] || continue
-                probe_node "$zone/type"
-                probe_node "$zone/temp"
+                [ -d "${'$'}zone" ] || continue
+                probe_node "${'$'}zone/type"
+                probe_node "${'$'}zone/temp"
             done
 
             probe_node /proc/meminfo
