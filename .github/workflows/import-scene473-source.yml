@@ -33,11 +33,11 @@ jobs:
             echo "Unexpected upstream revision: $ACTUAL"
             exit 1
           fi
-          test ! -e target/source
           mkdir -p target/source
-          rsync -a --exclude='.git' upstream/ target/source/
-          echo "Imported upstream commit: $ACTUAL"
-          echo "Imported file count: $(find target/source -type f | wc -l)"
+          # Preserve any existing local edits; only add files that are missing.
+          rsync -a --ignore-existing --exclude='.git' upstream/ target/source/
+          echo "Verified upstream commit: $ACTUAL"
+          echo "Source file count: $(find target/source -type f | wc -l)"
 
       - name: Commit unmodified upstream source
         env:
@@ -47,6 +47,13 @@ jobs:
           cd target
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add source
-          git commit -m "chore: import official Scene 4.7.3 source"
-          git push origin HEAD:main
+          git add -A source
+          # The upstream .gitignore intentionally ignores this Gradle file;
+          # it is nevertheless required to build the official app.
+          git add -f source/app/build.gradle
+          if git diff --cached --quiet; then
+            echo "Source already complete; no overwrite or duplicate commit needed."
+          else
+            git commit -m "chore: complete official Scene 4.7.3 source import"
+            git push origin HEAD:main
+          fi
