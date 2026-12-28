@@ -111,3 +111,11 @@ Not included in this batch:
 - No Scene5 hardware UI or cache behavior copied yet.
 
 Validation still required: cloud Android build and runtime checks on an actual rooted device. This branch is not yet merged into `main`.
+
+
+## 9. Root WRITE_SETTINGS permission backport
+
+- Added Scene5's explicit `checkPermission`, `setPermissionByRoot`, and `requestPermission` flow to `WriteSettings`.
+- Kept the Scene4 public `getPermission` and `setPermission` methods as compatibility aliases.
+- Startup now attempts the Root app-op grant only after Root has already been verified. The shell operation remains on the existing worker thread; UI fallback is posted to the main thread.
+- Permission success is checked again after the Root command. Failure falls back to the original user-facing settings screen.

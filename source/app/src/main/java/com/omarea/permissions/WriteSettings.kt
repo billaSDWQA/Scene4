@@ -9,43 +9,65 @@ import android.widget.Toast
 import androidx.core.content.PermissionChecker
 import com.omarea.common.shell.KeepShellPublic
 
-
 /**
- * Created by SYSTEM on 2018/07/21.
+ * System WRITE_SETTINGS permission helpers.
+ *
+ * Scene4 public method names are kept for compatibility. Scene5's Root-based
+ * app-op grant is added as a separate method and is only called after Root
+ * has already been confirmed.
  */
-
 class WriteSettings {
-    private fun checkPermission(context: Context, permission: String): Boolean = PermissionChecker.checkSelfPermission(context, permission) == PermissionChecker.PERMISSION_GRANTED
-    fun getPermission(context: Context): Boolean {
-        try {
+    private fun checkPermission(context: Context, permission: String): Boolean =
+        PermissionChecker.checkSelfPermission(context, permission) == PermissionChecker.PERMISSION_GRANTED
+
+    fun checkPermission(context: Context): Boolean {
+        return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                return Settings.System.canWrite(context)
+                Settings.System.canWrite(context)
             } else {
-                // TODO("VERSION.SDK_INT < M")
-                return true
+                true
             }
         } catch (ex: Exception) {
-            return false;
+            false
         }
     }
 
-    fun setPermission(context: Context) {
+    // Scene4 compatibility alias.
+    fun getPermission(context: Context): Boolean = checkPermission(context)
+
+    /**
+     * Request WRITE_SETTINGS through the already-authorized Root shell.
+     * The caller must invoke this off the main/UI thread.
+     * Returns the post-grant permission state rather than assuming success.
+     */
+    fun setPermissionByRoot(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            // val selfPackageUri = Uri.parse("package:" + context.packageName)
-            // val intent = Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, selfPackageUri)
-            // intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            // context.startActivity(intent)
+            KeepShellPublic.doCmdSync("appops set ${context.packageName} WRITE_SETTINGS allow")
+        } else {
+            KeepShellPublic.doCmdSync("pm grant ${context.packageName} android.permission.WRITE_SETTINGS")
+        }
+        return checkPermission(context)
+    }
+
+    fun requestPermission(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                Toast.makeText(context, "请为Scene授予“修改系统设置”权限，以确保“场景模式”功能能正常运行！", Toast.LENGTH_LONG).show()
+                Toast.makeText(
+                    context,
+                    "请为Scene授予“修改系统设置”权限，以确保“场景模式”功能能正常运行！",
+                    Toast.LENGTH_LONG
+                ).show()
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                val uri = Uri.fromParts("package", context.getPackageName(), null)
-                intent.setData(uri)
+                val uri = Uri.fromParts("package", context.packageName, null)
+                intent.data = uri
                 context.startActivity(intent)
             } catch (ex: Exception) {
-
             }
         } else {
             KeepShellPublic.doCmdSync("pm grant ${context.packageName} android.permission.WRITE_SETTINGS")
         }
     }
+
+    // Scene4 compatibility alias.
+    fun setPermission(context: Context) = requestPermission(context)
 }

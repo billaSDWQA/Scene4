@@ -188,10 +188,16 @@ class ActivityStartSplash : Activity() {
                     )
                 }
             }
+            val writeSettings = WriteSettings()
+            var writeSettingsGranted = writeSettings.checkPermission(applicationContext)
+            if (!writeSettingsGranted && hasRoot) {
+                // Run the synchronous root-shell grant on this worker thread, not the UI thread.
+                writeSettingsGranted = writeSettings.setPermissionByRoot(applicationContext)
+            }
             myHandler.post {
-                val writeSettings = WriteSettings()
-                if (!writeSettings.getPermission(applicationContext)) {
-                    writeSettings.setPermission(applicationContext)
+                if (!writeSettingsGranted) {
+                    // Preserve the original user-mediated fallback when Root cannot grant it.
+                    writeSettings.requestPermission(applicationContext)
                 }
                 next.run()
             }
