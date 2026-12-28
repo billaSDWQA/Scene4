@@ -1,6 +1,7 @@
 package com.omarea.store
 
 import android.content.Context
+import android.os.Build
 import com.omarea.common.shared.ObjectStorage
 import com.omarea.common.shell.KeepShellPublic
 import com.omarea.library.shell.CpuFrequencyUtils
@@ -32,7 +33,21 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
         val name = if (configFile == null) defaultFile else configFile
 
         val cacheName = getCacheName(name)
-        if (File(cacheName).exists()) {
+        val isSamsungA55 = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                Build.MODEL.equals("SM-A5560", ignoreCase = true)
+
+        if (isSamsungA55) {
+            // Never replay legacy cached shell commands on A55. Rebuild through
+            // the dedicated policy backend so old Qualcomm/HMP writes cannot run.
+            if (exists(name)) {
+                load(name)?.run {
+                    val commands = CpuFrequencyUtils().buildShell(this).joinToString("\n")
+                    if (commands.isNotBlank()) {
+                        KeepShellPublic.doCmdSync(commands)
+                    }
+                }
+            }
+        } else if (File(cacheName).exists()) {
             KeepShellPublic.doCmdSync(cacheName)
         } else if (exists(name)) {
             load(name)?.run {
