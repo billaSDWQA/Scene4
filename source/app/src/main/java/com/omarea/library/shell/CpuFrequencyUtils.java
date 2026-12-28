@@ -635,16 +635,27 @@ public class CpuFrequencyUtils {
             }
             if (onlineCount <= 1) return false;
         }
+        boolean oldState = getCoreOnlineState(coreIndex);
         String value = online ? "1" : "0";
         String output = KeepShellPublic.INSTANCE.doCmdSync(
                 "p='" + path + "'; [ -w \"$p\" ] || exit 1; " +
                 "printf '%s\\n' '" + value + "' > \"$p\"");
-        return output != null && !output.toLowerCase(Locale.ROOT).contains("error") &&
+        boolean verified = output != null && !output.toLowerCase(Locale.ROOT).contains("error") &&
                 getCoreOnlineState(coreIndex) == online;
+        if (!verified) {
+            KeepShellPublic.INSTANCE.doCmdSync(
+                    "p='" + path + "'; printf '%s\\n' '" + (oldState ? "1" : "0") + "' > \"$p\"");
+        }
+        return verified;
     }
 
     public boolean getCoreOnlineState(int coreIndex) {
-        return KernelProrp.INSTANCE.getProp("/sys/devices/system/cpu/cpu0/online".replace("cpu0", "cpu" + coreIndex)).equals("1");
+        if (coreIndex < 0 || coreIndex >= 8) return false;
+        String path = "/sys/devices/system/cpu/cpu" + coreIndex + "/online";
+        // CPU0 and CPU4 are the non-hotpluggable anchor cores on this A55.
+        if (isSamsungA55Device() && (coreIndex == 0 || coreIndex == 4) &&
+                !new File(path).exists()) return true;
+        return "1".equals(KernelProrp.INSTANCE.getProp(path).trim());
     }
 
     public void setCoreOnlineState(int coreIndex, boolean online) {
