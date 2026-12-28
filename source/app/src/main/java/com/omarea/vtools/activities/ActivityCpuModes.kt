@@ -43,6 +43,16 @@ class ActivityCpuModes : ActivityBase() {
 
         setBackArrow()
         onViewCreated()
+
+        // Keep the official Scene CPU modes page intact. Expose the dedicated
+        // A55 controller as an additional entry only on the verified model.
+        val a55Entry = findViewById<View>(R.id.a55_dual_mode_entry)
+        val isA55 = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                Build.MODEL.equals("SM-A5560", ignoreCase = true)
+        a55Entry.visibility = if (isA55) View.VISIBLE else View.GONE
+        a55Entry.setOnClickListener {
+            startActivity(Intent(this, ActivityA55Hardware::class.java))
+        }
     }
 
     private fun onViewCreated() {
