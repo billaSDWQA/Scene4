@@ -48,7 +48,7 @@ public class FpsWatchStore extends SQLiteOpenHelper {
             SQLiteDatabase sqLiteDatabase = this.getReadableDatabase();
             final Cursor cursor = sqLiteDatabase.rawQuery("select sum(io) as total from charge_history", new String[]{});
             while (cursor.moveToNext()) {
-                total = (int) (cursor.getLong(cursor.getColumnIndex("total")) / 3600);
+                total = (int) (cursor.getLong(cursor.getColumnIndexOrThrow("total")) / 3600);
             }
             cursor.close();
             sqLiteDatabase.close();
@@ -66,9 +66,9 @@ public class FpsWatchStore extends SQLiteOpenHelper {
             final Cursor cursor = sqLiteDatabase.rawQuery("select * from session", new String[]{});
             while (cursor.moveToNext()) {
                 histories.add(new FpsWatchSession() {{
-                    sessionId = cursor.getLong(cursor.getColumnIndex("id"));
-                    packageName = cursor.getString(cursor.getColumnIndex("package_name"));
-                    beginTime = cursor.getLong(cursor.getColumnIndex("time_begin"));
+                    sessionId = cursor.getLong(cursor.getColumnIndexOrThrow("id"));
+                    packageName = cursor.getString(cursor.getColumnIndexOrThrow("package_name"));
+                    beginTime = cursor.getLong(cursor.getColumnIndexOrThrow("time_begin"));
                 }});
             }
             cursor.close();
