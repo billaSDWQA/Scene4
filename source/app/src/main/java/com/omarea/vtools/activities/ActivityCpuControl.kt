@@ -472,8 +472,11 @@ class ActivityCpuControl : ActivityBase() {
                         override fun onSelected(result: String) {
                             if (CpuFrequencyUtil.getCurrentMinFrequency(cluster) != result) {
                                 CpuFrequencyUtil.setMinFrequency(result, cluster)
-                                status.cpuClusterStatuses[cluster].min_freq = result
-                                setText(it as TextView?, subFreqStr(result))
+                                val actual = CpuFrequencyUtil.getCurrentMinFrequency(cluster)
+                                if (actual == result) {
+                                    status.cpuClusterStatuses[cluster].min_freq = actual
+                                }
+                                setText(it as TextView?, subFreqStr(actual))
                             }
                         }
                     })
@@ -486,10 +489,13 @@ class ActivityCpuControl : ActivityBase() {
                     freqs.indexOf(getApproximation(freqs, status.cpuClusterStatuses[cluster].max_freq)),
                     object: PickerCallback {
                         override fun onSelected(result: String) {
-                            if (CpuFrequencyUtil.getCurrentMinFrequency(cluster) != result) {
+                            if (CpuFrequencyUtil.getCurrentMaxFrequency(cluster) != result) {
                                 CpuFrequencyUtil.setMaxFrequency(result, cluster)
-                                status.cpuClusterStatuses[cluster].max_freq = result
-                                setText(it as TextView?, subFreqStr(result))
+                                val actual = CpuFrequencyUtil.getCurrentMaxFrequency(cluster)
+                                if (actual == result) {
+                                    status.cpuClusterStatuses[cluster].max_freq = actual
+                                }
+                                setText(it as TextView?, subFreqStr(actual))
                             }
                         }
                     })
@@ -505,8 +511,11 @@ class ActivityCpuControl : ActivityBase() {
                         override fun onSelected(result: String) {
                             if (CpuFrequencyUtil.getCurrentScalingGovernor(cluster) != result) {
                                 CpuFrequencyUtil.setGovernor(result, cluster)
-                                status.cpuClusterStatuses[cluster].governor = result
-                                setText(it as TextView?, result)
+                                val actual = CpuFrequencyUtil.getCurrentScalingGovernor(cluster)
+                                if (actual == result) {
+                                    status.cpuClusterStatuses[cluster].governor = actual
+                                }
+                                setText(it as TextView?, actual)
                             }
                         }
                     })
