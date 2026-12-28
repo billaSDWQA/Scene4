@@ -10,31 +10,30 @@ import com.omarea.model.CpuStatus
 /** A55 adapter for Scene's existing four mode identifiers. */
 object A55OfficialModeAdapter {
     private data class Tuning(
-        val cpuMin: Int, val cpuMax: Int, val gpuMin: Int, val gpuMax: Int,
-        val cpuGovernors: List<String>, val gpuGovernors: List<String>
+        val littleMin: Int, val littleMax: Int,
+        val bigMin: Int, val bigMax: Int,
+        val cpuGovernors: List<String>
     )
 
+    // Ratios are translated from Scene's bundled Exynos reference profiles:
+    // powersave/balance/performance/fast retain their original relative
+    // cluster ceilings. Values are resolved against the live A55 frequency
+    // tables; unsupported legacy HMP/hotplug/interactive tunables are omitted.
     private fun tuning(mode: String): Tuning? = when (mode) {
-        "powersave" -> Tuning(0, 65, 0, 65,
-            listOf("schedutil", "energy_aware", "conservative", "powersave"),
-            listOf("conservative", "interactive", "static"))
-        "balance" -> Tuning(5, 78, 0, 80,
-            listOf("schedutil", "energy_aware", "conservative"),
-            listOf("interactive", "conservative", "static"))
-        "performance" -> Tuning(10, 92, 0, 95,
-            listOf("schedutil", "energy_aware", "performance"),
-            listOf("interactive", "static", "conservative"))
-        "fast" -> Tuning(15, 100, 0, 100,
-            listOf("schedutil", "performance", "energy_aware"),
-            listOf("interactive", "static", "conservative"))
+        "powersave" -> Tuning(0, 93, 0, 38, listOf("schedutil", "energy_aware", "conservative", "powersave"))
+        "balance" -> Tuning(0, 83, 0, 69, listOf("schedutil", "energy_aware", "conservative"))
+        "performance" -> Tuning(0, 93, 0, 87, listOf("schedutil", "energy_aware", "performance"))
+        "fast" -> Tuning(0, 100, 43, 100, listOf("schedutil", "performance", "energy_aware"))
         else -> null
     }
 
-    private fun choose(values: Array<String>, percent: Int): String? {
+    private fun choose(values: Array<String>, percent: Int, roundUp: Boolean): String? {
         val sorted = values.mapNotNull { it.trim().toLongOrNull() }
             .filter { it > 0L }.distinct().sorted()
         if (sorted.isEmpty()) return null
-        return sorted[((sorted.size - 1) * percent / 100.0).toInt()].toString()
+        val target = sorted.last() * percent / 100L
+        return (if (roundUp) sorted.firstOrNull { it >= target } else sorted.lastOrNull { it <= target })
+            ?.toString() ?: sorted.last().toString()
     }
 
     private fun governor(values: Array<String>, preference: List<String>): String? =
@@ -61,8 +60,10 @@ object A55OfficialModeAdapter {
         val oldCpu = CpuStatus()
         for (cluster in 0..1) {
             val frequencies = cpu.getAvailableFrequencies(cluster)
-            val min = choose(frequencies, plan.cpuMin) ?: return false
-            val max = choose(frequencies, plan.cpuMax) ?: return false
+            val minPercent = if (cluster == 0) plan.littleMin else plan.bigMin
+            val maxPercent = if (cluster == 0) plan.littleMax else plan.bigMax
+            val min = choose(frequencies, minPercent, true) ?: return false
+            val max = choose(frequencies, maxPercent, false) ?: return false
             val gov = governor(cpu.getAvailableGovernors(cluster), plan.cpuGovernors) ?: return false
             if (min.toLong() > max.toLong()) return false
             target.cpuClusterStatuses.add(CpuClusterStatus().apply {
@@ -83,9 +84,9 @@ object A55OfficialModeAdapter {
         val oldGpuMin = GpuUtils.getMinFreq().trim()
         val oldGpuMax = GpuUtils.getMaxFreq().trim()
         val oldGpuGovernor = GpuUtils.getGovernor().trim()
-        val gpuMin = choose(GpuUtils.getAvailableFreqs(), plan.gpuMin) ?: return false
-        val gpuMax = choose(GpuUtils.getAvailableFreqs(), plan.gpuMax) ?: return false
-        val gpuGovernor = governor(GpuUtils.getGovernors(), plan.gpuGovernors) ?: return false
+        val gpuMin = choose(GpuUtils.getAvailableFreqs(), 0, true) ?: return false
+        val gpuMax = choose(GpuUtils.getAvailableFreqs(), 100, false) ?: return false
+        val gpuGovernor = governor(GpuUtils.getGovernors(), listOf("interactive", "conservative", "static")) ?: return false
         if (gpuMin.toLong() >= gpuMax.toLong()) return false
 
         val cpuCommands = cpu.buildShell(target)
