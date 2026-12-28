@@ -4,7 +4,11 @@ import org.junit.Test;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.util.Arrays;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.Charset;
 
 import static org.junit.Assert.*;
 
@@ -233,4 +237,43 @@ public class A55PolicySafetyTest {
         assertEquals("", call("buildGpuWriteCommand",
                 new Class<?>[]{String.class, String.class}, "gpu_max_clock", "0"));
     }
+    private void assertPosixShellSyntax(String script) throws Exception {
+        if (!new File("/bin/sh").exists()) {
+            // GitHub Actions uses Ubuntu; skip on host systems without POSIX sh.
+            return;
+        }
+        Process process = new ProcessBuilder("/bin/sh", "-n").start();
+        OutputStream input = process.getOutputStream();
+        input.write(script.getBytes(Charset.forName("UTF-8")));
+        input.close();
+
+        int exitCode = process.waitFor();
+        ByteArrayOutputStream error = new ByteArrayOutputStream();
+        InputStream stream = process.getErrorStream();
+        byte[] buffer = new byte[1024];
+        int count;
+        while ((count = stream.read(buffer)) >= 0) {
+            error.write(buffer, 0, count);
+        }
+        stream.close();
+        assertEquals("Invalid POSIX shell: " + error.toString("UTF-8"), 0, exitCode);
+    }
+
+    @Test
+    public void generatedCpuAndGpuTransactionsParseAsPosixShell() throws Exception {
+        assertPosixShellSyntax(command("/sys/devices/system/cpu/cpufreq/policy0",
+                "scaling_min_freq", "450000", "scaling_available_frequencies"));
+        assertPosixShellSyntax(command("/sys/devices/system/cpu/cpufreq/policy0",
+                "scaling_max_freq", "1300000", "scaling_available_frequencies"));
+        assertPosixShellSyntax(command("/sys/devices/system/cpu/cpufreq/policy0",
+                "scaling_governor", "schedutil", "scaling_available_governors"));
+
+        assertPosixShellSyntax((String) call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_min_clock", "450000"));
+        assertPosixShellSyntax((String) call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_max_clock", "1300000"));
+        assertPosixShellSyntax((String) call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_governor", "simple_ondemand"));
+    }
+
 }
