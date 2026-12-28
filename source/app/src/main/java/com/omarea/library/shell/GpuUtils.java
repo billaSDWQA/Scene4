@@ -358,13 +358,13 @@ public class GpuUtils {
         String command =
                 "p='" + path + "'; old=$(cat \"$p\" 2>/dev/null); " +
                 "if [ -z \"$old\" ] || [ ! -w \"$p\" ]; then echo __DENIED__; " +
-                "elif ! printf '%s' \"$old\" | grep -Eq '^[A-Za-z0-9_-]{1,40}$'; then echo __SNAPSHOT_FAILED__; " +
-                "else printf '%s\\n' '" + value + "' > \"$p\" 2>/dev/null; " +
+                "else case \"$old\" in *[!A-Za-z0-9_-]*) echo __SNAPSHOT_FAILED__;; " +
+                "*) printf '%s\\n' '" + value + "' > \"$p\" 2>/dev/null; " +
                 "new=$(cat \"$p\" 2>/dev/null); " +
                 "if [ \"$new\" = '" + value + "' ]; then echo __OK__; " +
                 "else printf '%s\\n' \"$old\" > \"$p\" 2>/dev/null; " +
                 "restored=$(cat \"$p\" 2>/dev/null); " +
-                "if [ \"$restored\" = \"$old\" ]; then echo __ROLLBACK_OK__; else echo __ROLLBACK_FAILED__; fi; fi; fi";
+                "if [ \"$restored\" = \"$old\" ]; then echo __ROLLBACK_OK__; else echo __ROLLBACK_FAILED__; fi; fi;; esac; fi";
         String result = KeepShellPublic.INSTANCE.doCmdSync(command);
         return result.contains("__OK__");
     }
