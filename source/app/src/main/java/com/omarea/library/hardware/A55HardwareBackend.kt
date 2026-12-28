@@ -168,20 +168,20 @@ class A55HardwareBackend {
 
     companion object {
         private val READ_ONLY_DISCOVERY_SCRIPT = """
-            printf '__A55_PROBE_BEGIN__\\n'
+            printf '__A55_PROBE_BEGIN__\n'
 
             probe_node() {
                 p="$1"
-                printf '__NODE_BEGIN__%s\\n' "$p"
+                printf '__NODE_BEGIN__%s\n' "$p"
                 if [ -e "$p" ]; then
-                    printf '__NODE_EXISTS__1\\n'
-                    [ -r "$p" ] && printf '__NODE_READABLE__1\\n'
-                    [ -w "$p" ] && printf '__NODE_WRITABLE__1\\n'
-                    printf '__NODE_VALUE_BEGIN__\\n'
+                    printf '__NODE_EXISTS__1\n'
+                    [ -r "$p" ] && printf '__NODE_READABLE__1\n'
+                    [ -w "$p" ] && printf '__NODE_WRITABLE__1\n'
+                    printf '__NODE_VALUE_BEGIN__\n'
                     cat "$p" 2>/dev/null
-                    printf '\\n__NODE_VALUE_END__\\n'
+                    printf '\n__NODE_VALUE_END__\n'
                 fi
-                printf '__NODE_END__\\n'
+                printf '__NODE_END__\n'
             }
 
             # CPU policy topology is discovered dynamically; no policy index is assumed.
@@ -208,7 +208,7 @@ class A55HardwareBackend {
             probe_node /proc/meminfo
             probe_node /proc/pressure/memory
 
-            printf '__A55_PROBE_END__\\n'
+            printf '__A55_PROBE_END__\n'
         """
     }
 }
