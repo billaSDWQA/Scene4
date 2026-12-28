@@ -33,6 +33,12 @@ The CI should run JVM tests before APK assembly and upload the debug APK as Scen
 
 Keep Java helper code Java 7 compatible. Do not upgrade the legacy build stack as a shortcut for syntax errors.
 
+## Signing and release safety
+
+- The repository's test keystore is used only by the existing debug build so development APK signatures remain compatible.
+- The release build type is intentionally unsigned in this repository. Do not reuse the committed test keystore for distribution.
+- Production release signing must occur in a separate protected release pipeline with a dedicated private keystore and protected credentials.
+
 ## A55 hardware facts available for design only
 
 - Device model: Samsung SM-A5560.
