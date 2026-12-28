@@ -87,7 +87,7 @@ public class A55HardwareBackendTest {
                         new HardwareNodeReading("/sys/kernel/gpu/gpu_clock", true, true, false, "450000"),
                         new HardwareNodeReading("/sys/kernel/gpuEvil/fake", true, true, false, "forged")
                 ),
-                java.util.Collections.emptyList()
+                java.util.Collections.<CpuLoadReading>emptyList()
         );
         assertEquals(1, snapshot.nodesUnder("/sys/kernel/gpu").size());
     }
