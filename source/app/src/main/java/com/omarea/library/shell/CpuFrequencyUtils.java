@@ -93,7 +93,7 @@ public class CpuFrequencyUtils {
         File[] policies = root.listFiles(new java.io.FilenameFilter() {
             @Override
             public boolean accept(File dir, String name) {
-                return name.matches("policy[0-9]{1,3}");
+                return name.matches("policy[0-9]{1,3}") && new File(dir, name).isDirectory();
             }
         });
         if (policies != null) {
@@ -542,19 +542,25 @@ public class CpuFrequencyUtils {
             // An empty first probe can mean root/shell access is not ready yet.
             // Never cache an empty topology; allow a later call to rediscover it.
             if (cpuClusterInfo == null || cpuClusterInfo.isEmpty()) {
+                File[] policies = getA55PolicyDirectories();
                 ArrayList<String[]> discovered = new ArrayList<>();
-                for (File policy : getA55PolicyDirectories()) {
+                boolean complete = policies.length > 0;
+                for (File policy : policies) {
                     String related = KernelProrp.INSTANCE.getProp(
                             policy.getAbsolutePath() + "/related_cpus").trim();
                     String[] normalized = A55PolicySafety.parseCpuList(related);
-                    if (normalized.length > 0) {
-                        discovered.add(normalized);
+                    if (normalized.length == 0) {
+                        complete = false;
+                        break;
                     }
+                    discovered.add(normalized);
                 }
-                if (!discovered.isEmpty()) {
+                // A partial topology could map saved cluster indices to the wrong
+                // policy. Cache only a complete, validated policy inventory.
+                if (complete && discovered.size() == policies.length) {
                     cpuClusterInfo = discovered;
                 } else {
-                    return discovered;
+                    return new ArrayList<>();
                 }
             }
             return cpuClusterInfo;
