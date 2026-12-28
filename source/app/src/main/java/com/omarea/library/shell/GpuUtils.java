@@ -181,8 +181,10 @@ public class GpuUtils {
     }
 
     public static String[] getAvailableFreqs() {
-        if (isA55GPU()) {
-            return splitA55List(KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_freq_table'"));
+        if (isSamsungA55Model()) {
+            return isA55GPU()
+                    ? splitA55List(KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_freq_table'"))
+                    : new String[]{};
         }
         String freqs = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_frequencies");
         return freqs.isEmpty() ? (new String[]{}) : freqs.split("[ ]+");
@@ -237,8 +239,8 @@ public class GpuUtils {
 
     private static String getGpuParamsDir() {
         if (gpuParamsDir == null) {
-            if (isA55GPU()) {
-                gpuParamsDir = "/sys/kernel/gpu";
+            if (isSamsungA55Model()) {
+                gpuParamsDir = isA55GPU() ? "/sys/kernel/gpu" : "";
             } else if (isAdrenoGPU()) {
                 gpuParamsDir = gpuParamsDirAdreno + "/devfreq";
             } else if (isMaliGPU()) {
@@ -251,23 +253,25 @@ public class GpuUtils {
     }
 
     public static String[] getGovernors() {
-        if (isA55GPU()) {
-            return splitA55List(KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_available_governor'"));
+        if (isSamsungA55Model()) {
+            return isA55GPU()
+                    ? splitA55List(KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_available_governor'"))
+                    : new String[]{};
         }
         String g = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_governors");
         return g.isEmpty() ? (new String[]{}) : g.split("[ ]+");
     }
 
     public static String getMinFreq() {
-        if (isA55GPU()) {
-            return KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_min_clock'");
+        if (isSamsungA55Model()) {
+            return isA55GPU() ? KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_min_clock'") : "";
         }
         return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/min_freq");
     }
 
     public static void setMinFreq(String value) {
-        if (isA55GPU()) {
-            setA55MinFreq(value);
+        if (isSamsungA55Model()) {
+            if (isA55GPU()) setA55MinFreq(value);
             return;
         }
         ArrayList<String> commands = new ArrayList<>();
@@ -277,15 +281,15 @@ public class GpuUtils {
     }
 
     public static String getMaxFreq() {
-        if (isA55GPU()) {
-            return KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_max_clock'");
+        if (isSamsungA55Model()) {
+            return isA55GPU() ? KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_max_clock'") : "";
         }
         return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/max_freq");
     }
 
     public static void setMaxFreq(String value) {
-        if (isA55GPU()) {
-            setA55MaxFreq(value);
+        if (isSamsungA55Model()) {
+            if (isA55GPU()) setA55MaxFreq(value);
             return;
         }
         ArrayList<String> commands = new ArrayList<>();
@@ -295,15 +299,15 @@ public class GpuUtils {
     }
 
     public static String getGovernor() {
-        if (isA55GPU()) {
-            return KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_governor'");
+        if (isSamsungA55Model()) {
+            return isA55GPU() ? KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_governor'") : "";
         }
         return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/governor");
     }
 
     public static void setGovernor(String value) {
-        if (isA55GPU()) {
-            setA55Governor(value);
+        if (isSamsungA55Model()) {
+            if (isA55GPU()) setA55Governor(value);
             return;
         }
         ArrayList<String> commands = new ArrayList<>();
@@ -445,7 +449,7 @@ public class GpuUtils {
 
     public static ArrayList<String> buildSetAdrenoGPUParams(CpuStatus cpuState) {
         ArrayList<String> commands = new ArrayList<>();
-        if (isA55GPU()) {
+        if (isSamsungA55Model()) {
             // Do not replay legacy Adreno/Mali profile values to Exynos sysfs paths.
             // SM-A5560 GPU tuning is exposed only through the validated manual setters.
             return commands;
