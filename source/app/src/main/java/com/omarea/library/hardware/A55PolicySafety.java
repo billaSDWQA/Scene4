@@ -240,7 +240,7 @@ public final class A55PolicySafety {
     private static void appendFrequencyBoundCheck(StringBuilder command,
                                                    String boundNode, String comparator) {
         command.append("bound=$(cat \"$p/").append(boundNode).append("\" 2>/dev/null); ");
-        command.append("case \"$bound\" in ''|*[!0-9]*) echo A55_WRITE_BOUND_INVALID;; *) ");
+        command.append("case \"$bound\" in ''|0|*[!0-9]*) echo A55_WRITE_BOUND_INVALID;; *) ");
         command.append("if [ \"${#bound}\" -le 12 ] && [ \"$v\" ")
                 .append(comparator).append(" \"$bound\" ]; then ");
         appendWriteTransaction(command, true);
@@ -292,14 +292,14 @@ public final class A55PolicySafety {
 
         if (boundPath != null) {
             command.append("bound=$(cat '").append(boundPath).append("' 2>/dev/null); ");
-            command.append("case \"$bound\" in ''|*[!0-9]*) echo A55_GPU_WRITE_BOUND_INVALID;; *) ");
+            command.append("case \"$bound\" in ''|0|*[!0-9]*) echo A55_GPU_WRITE_BOUND_INVALID;; *) ");
             command.append("if [ \"${#bound}\" -le 12 ] && [ \"$v\" ")
                     .append(comparator).append(" \"$bound\" ]; then ");
         }
 
         command.append("old=$(cat \"$p\" 2>/dev/null); ");
         if (numericSnapshot) {
-            command.append("case \"$old\" in ''|*[!0-9]*) echo A55_GPU_WRITE_SNAPSHOT_INVALID;; *) ");
+            command.append("case \"$old\" in ''|0|*[!0-9]*) echo A55_GPU_WRITE_SNAPSHOT_INVALID;; *) ");
         } else {
             command.append("case \"$old\" in ''|*[!A-Za-z0-9_-]*) echo A55_GPU_WRITE_SNAPSHOT_INVALID;; *) ");
         }
@@ -322,7 +322,7 @@ public final class A55PolicySafety {
     private static void appendWriteTransaction(StringBuilder command, boolean numericSnapshot) {
         command.append("old=$(cat \"$p/$n\" 2>/dev/null); ");
         if (numericSnapshot) {
-            command.append("case \"$old\" in ''|*[!0-9]*) echo A55_WRITE_SNAPSHOT_INVALID;; *) ");
+            command.append("case \"$old\" in ''|0|*[!0-9]*) echo A55_WRITE_SNAPSHOT_INVALID;; *) ");
         } else {
             command.append("case \"$old\" in ''|*[!A-Za-z0-9_-]*) echo A55_WRITE_SNAPSHOT_INVALID;; *) ");
         }
