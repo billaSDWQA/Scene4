@@ -37,6 +37,14 @@ data class DeviceBuildIdentity(
     }
 }
 
+/**
+ * Generic read-only contract for hardware discovery backends.
+ * Device-specific implementations can be added without changing callers.
+ */
+interface ReadOnlyHardwareBackend<T> {
+    fun discover(): T
+}
+
 enum class HardwareProbeStatus {
     TARGET_MODEL_MATCH,
     OTHER_DEVICE,
@@ -74,8 +82,8 @@ data class A55HardwareSnapshot(
  * cpufreq policy nodes, historical GPU candidate nodes, thermal zones and
  * memory pressure interfaces. Every value and permission is read at runtime.
  */
-class A55HardwareBackend {
-    fun discover(): A55HardwareSnapshot {
+class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
+    override fun discover(): A55HardwareSnapshot {
         val identity = DeviceBuildIdentity.current()
         if (!identity.isSamsungA5560()) {
             return A55HardwareSnapshot(
