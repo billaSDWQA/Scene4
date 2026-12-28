@@ -10,8 +10,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.view.View
-import android.view.Menu
-import android.view.MenuItem
 import android.widget.AdapterView
 import android.widget.CompoundButton
 import android.widget.Switch
@@ -47,29 +45,6 @@ class ActivityCpuModes : ActivityBase() {
         onViewCreated()
 
 
-    }
-
-    companion object {
-        private const val MENU_A55_DUAL_MODE = 0xA5560
-    }
-
-    // Keep the original Scene layout untouched; the A55 controller lives in
-    // the existing toolbar overflow menu on this exact hardware model.
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        if (Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
-            Build.MODEL.equals("SM-A5560", ignoreCase = true)) {
-            menu.add(Menu.NONE, MENU_A55_DUAL_MODE, Menu.NONE, "A55 雙模式調度")
-                .setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        }
-        return true
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == MENU_A55_DUAL_MODE) {
-            startActivity(Intent(this, ActivityA55Hardware::class.java))
-            return true
-        }
-        return super.onOptionsItemSelected(item)
     }
 
     private fun onViewCreated() {
