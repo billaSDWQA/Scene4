@@ -42,7 +42,7 @@ public class ChargeSpeedStore extends SQLiteOpenHelper {
             SQLiteDatabase sqLiteDatabase = this.getReadableDatabase();
             final Cursor cursor = sqLiteDatabase.rawQuery("select sum(io) as total from charge_history", new String[]{});
             while (cursor.moveToNext()) {
-                total = (int) (cursor.getLong(cursor.getColumnIndex("total")) / 3600);
+                total = (int) (cursor.getLong(cursor.getColumnIndexOrThrow("total")) / 3600);
             }
             cursor.close();
             sqLiteDatabase.close();
@@ -59,8 +59,8 @@ public class ChargeSpeedStore extends SQLiteOpenHelper {
             final Cursor cursor = sqLiteDatabase.rawQuery("select capacity, avg(io) as io from charge_history group by capacity", new String[]{});
             while (cursor.moveToNext()) {
                 histories.add(new ChargeSpeedHistory() {{
-                    capacity = cursor.getInt(cursor.getColumnIndex("capacity"));
-                    io = cursor.getLong(cursor.getColumnIndex("io"));
+                    capacity = cursor.getInt(cursor.getColumnIndexOrThrow("capacity"));
+                    io = cursor.getLong(cursor.getColumnIndexOrThrow("io"));
                 }});
             }
             cursor.close();
@@ -78,8 +78,8 @@ public class ChargeSpeedStore extends SQLiteOpenHelper {
             final Cursor cursor = sqLiteDatabase.rawQuery("select capacity, max(temperature) as temperature from charge_history group by capacity", new String[]{});
             while (cursor.moveToNext()) {
                 histories.add(new ChargeSpeedHistory() {{
-                    capacity = cursor.getInt(cursor.getColumnIndex("capacity"));
-                    temperature = cursor.getLong(cursor.getColumnIndex("temperature"));
+                    capacity = cursor.getInt(cursor.getColumnIndexOrThrow("capacity"));
+                    temperature = cursor.getLong(cursor.getColumnIndexOrThrow("temperature"));
                 }});
             }
             cursor.close();
@@ -97,9 +97,9 @@ public class ChargeSpeedStore extends SQLiteOpenHelper {
             final Cursor cursor = sqLiteDatabase.rawQuery("select capacity, min(time) as start_time, max(time) as end_time from charge_history group by capacity", new String[]{});
             while (cursor.moveToNext()) {
                 histories.add(new ChargeTimeHistory() {{
-                    startTime = cursor.getLong(cursor.getColumnIndex("start_time"));
-                    endTime = cursor.getLong(cursor.getColumnIndex("end_time"));
-                    capacity = cursor.getInt(cursor.getColumnIndex("capacity"));
+                    startTime = cursor.getLong(cursor.getColumnIndexOrThrow("start_time"));
+                    endTime = cursor.getLong(cursor.getColumnIndexOrThrow("end_time"));
+                    capacity = cursor.getInt(cursor.getColumnIndexOrThrow("capacity"));
                 }});
             }
             cursor.close();
