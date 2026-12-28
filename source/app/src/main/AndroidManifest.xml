@@ -77,6 +77,12 @@
             </intent-filter>
         </activity>
 
+
+        <service
+            android:name="com.omarea.vtools.services.A55PerformanceService"
+            android:enabled="true"
+            android:exported="false" />
+
         <service
             android:name="com.omarea.scene_mode.TriggerExecutorService"
             android:exported="false" />
