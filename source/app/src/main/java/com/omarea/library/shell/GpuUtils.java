@@ -67,7 +67,7 @@ public class GpuUtils {
                 GPU_FREQ_CMD = "cat " + path1;
             } else if (RootFile.INSTANCE.fileExists(path2)) {
                 GPU_FREQ_CMD = "cat " + path2;
-                GPU_FREQ_IS_A55_CLOCK = isA55GPU();
+                GPU_FREQ_IS_A55_CLOCK = isSamsungA55Model();
             } else if (RootFile.INSTANCE.fileExists(path3)) {
                 // 天玑820
                 GPU_FREQ_CMD = "echo $((`cat /sys/kernel/debug/ged/hal/current_freqency | cut -f2 -d ' '` / 1000))";
@@ -135,8 +135,7 @@ public class GpuUtils {
     public static int getGpuLoad() {
         // Xclipse utilization candidates have not yet been unit-validated on SM-A5560.
         // Never label a raw gpu_busy counter as a percentage.
-        if ("samsung".equalsIgnoreCase(Build.MANUFACTURER) &&
-                "SM-A5560".equalsIgnoreCase(Build.MODEL)) {
+        if (isSamsungA55Model()) {
             return -1;
         }
         if (GPU_LOAD_PATH == null) {
@@ -204,11 +203,14 @@ public class GpuUtils {
      * Exact Samsung SM-A5560 adapter. Existence checks keep other A-series
      * devices from inheriting Xclipse control paths by model-name similarity.
      */
+    private static boolean isSamsungA55Model() {
+        return "samsung".equalsIgnoreCase(Build.MANUFACTURER) &&
+                "SM-A5560".equalsIgnoreCase(Build.MODEL);
+    }
+
     public static boolean isA55GPU() {
         if ($isA55GPU == null) {
-            boolean targetModel = "samsung".equalsIgnoreCase(Build.MANUFACTURER) &&
-                    "SM-A5560".equalsIgnoreCase(Build.MODEL);
-            $isA55GPU = targetModel &&
+            $isA55GPU = isSamsungA55Model() &&
                     RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_freq_table") &&
                     RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_governor");
         }
@@ -443,6 +445,11 @@ public class GpuUtils {
 
     public static ArrayList<String> buildSetAdrenoGPUParams(CpuStatus cpuState) {
         ArrayList<String> commands = new ArrayList<>();
+        if (isA55GPU()) {
+            // Do not replay legacy Adreno/Mali profile values to Exynos sysfs paths.
+            // SM-A5560 GPU tuning is exposed only through the validated manual setters.
+            return commands;
+        }
         // governor
         if (!cpuState.adrenoGovernor.equals("")) {
             commands.add("chmod 0664 " + getGpuParamsDir() + "/governor;");

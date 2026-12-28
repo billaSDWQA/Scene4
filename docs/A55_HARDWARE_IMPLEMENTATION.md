@@ -69,3 +69,13 @@ The writable field means only that the current process's access check reports wr
 
 - Added an optional read-only hexadecimal probe for `/proc/device-tree/memory/ddr_device_type`, using `od` so the binary device-tree value is not sent through raw `cat`.
 - The value is preserved as raw hexadecimal. It is not mapped to a DDR generation until the A55 device-tree encoding is verified on the actual phone.
+
+
+## GPU control isolation
+
+- The existing GPU control page now recognizes Xclipse on the exact SM-A5560 profile and reads its live frequency/governor tables.
+- Min/max frequency setters accept only entries from the live `gpu_freq_table`, check the paired bound, snapshot the current node value, verify node write access, write once, read back, and attempt to restore the snapshot if verification fails.
+- Governor setter accepts only values from `gpu_available_governor` and uses the same snapshot/read-back/rollback pattern.
+- The existing generic setters keep their public signatures and route to these A55-safe setters when the target adapter is detected. Other GPU families retain their original code path.
+- Legacy saved Adreno GPU values are **not** automatically replayed onto the A55 nodes from startup/profile scripts; A55 GPU changes are currently manual and opt-in only.
+- A55 GPU utilization remains unavailable in the home percentage chart until the raw driver counter's unit and sampling semantics are validated.
