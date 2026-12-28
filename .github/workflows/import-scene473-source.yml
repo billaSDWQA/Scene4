@@ -1,0 +1,51 @@
+name: Import official Scene 4.7.3 source
+
+on:
+  push:
+    paths:
+      - ".github/workflows/import-scene473-source.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Clone Scene4 target repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${REPOSITORY}.git" target
+          git -C target checkout main
+
+      - name: Fetch exact official 4.7.3 source
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch 4.7.3 https://github.com/helloklf/vtools.git upstream
+          ACTUAL="$(git -C upstream rev-parse HEAD)"
+          EXPECTED="6c66b8de7d29b19ff3a16cd7bce86cb430717066"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "Unexpected upstream revision: $ACTUAL"
+            exit 1
+          fi
+          test ! -e target/source
+          mkdir -p target/source
+          rsync -a --exclude='.git' upstream/ target/source/
+          echo "Imported upstream commit: $ACTUAL"
+          echo "Imported file count: $(find target/source -type f | wc -l)"
+
+      - name: Commit unmodified upstream source
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd target
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source
+          git commit -m "chore: import official Scene 4.7.3 source"
+          git push origin HEAD:main
