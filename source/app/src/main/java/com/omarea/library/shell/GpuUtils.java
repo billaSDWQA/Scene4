@@ -180,7 +180,9 @@ public class GpuUtils {
             String source = KeepShellPublic.INSTANCE.doCmdSync(
                     "cat '" + base + "utilization_source'").trim();
             if (available.isEmpty() || source.isEmpty() ||
-                    !java.util.Arrays.asList(available.split("\\s+")).contains(source)) {
+                    !java.util.Arrays.asList(available.split("\\s+")).contains(source) ||
+                    !(source.equals("jiffies") || source.equals("hw_counter"))) {
+                // random/swing/fake_hw_counter are test sources, not live load telemetry.
                 return -1;
             }
             String raw = KeepShellPublic.INSTANCE.doCmdSync(
