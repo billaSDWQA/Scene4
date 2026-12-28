@@ -15,7 +15,7 @@ import java.util.Locale
  * or reconfigured by this controller.
  */
 class A55PerformanceController(context: Context) {
-    enum class Mode { POWER_SAVE, AGGRESSIVE }
+    enum class Mode { POWER_SAVE, BALANCED, PERFORMANCE, AGGRESSIVE }
 
     data class TickResult(
         val ok: Boolean,
@@ -33,6 +33,64 @@ class A55PerformanceController(context: Context) {
     private val backend = A55HardwareBackend()
     private var thermalStage = 0
     private var lastMode: Mode? = null
+
+    private data class ModeProfile(
+        val littleMinPercent: Int,
+        val littleMaxPercent: Int,
+        val bigMinPercent: Int,
+        val bigMaxPercent: Int,
+        val cpuGovernors: List<String>,
+        val gpuMaxPercent: Int,
+        val gpuGovernors: List<String>,
+        val floorLevel: Int
+    )
+
+    // Preserve Scene's four original mode IDs and relative Exynos profile
+    // ceilings, but resolve every percentage against the live A55 tables.
+    private fun profileFor(mode: Mode): ModeProfile = when (mode) {
+        Mode.POWER_SAVE -> ModeProfile(0, 93, 0, 38,
+            listOf("schedutil", "energy_aware", "conservative", "powersave"),
+            75, listOf("conservative", "interactive", "static"), 0)
+        Mode.BALANCED -> ModeProfile(0, 83, 0, 69,
+            listOf("schedutil", "energy_aware", "conservative"),
+            85, listOf("interactive", "conservative", "static"), 1)
+        Mode.PERFORMANCE -> ModeProfile(0, 93, 0, 87,
+            listOf("schedutil", "energy_aware", "performance"),
+            95, listOf("interactive", "static", "conservative"), 2)
+        Mode.AGGRESSIVE -> ModeProfile(0, 100, 43, 100,
+            listOf("schedutil", "performance", "energy_aware"),
+            100, listOf("interactive", "static", "conservative"), 3)
+    }
+
+    private fun frequencyAtPercent(table: List<Long>, percent: Int, roundUp: Boolean): Long {
+        val target = table.last() * percent / 100L
+        return if (roundUp) table.firstOrNull { it >= target } ?: table.last()
+        else table.lastOrNull { it <= target } ?: table.first()
+    }
+
+    private fun dynamicFloor(table: List<Long>, baseMin: Long, load: Double, level: Int): Long {
+        val percent = when (level) {
+            1 -> when {
+                load >= 75.0 -> 40
+                load >= 50.0 -> 25
+                else -> 0
+            }
+            2 -> when {
+                load >= 75.0 -> 60
+                load >= 50.0 -> 40
+                load >= 25.0 -> 20
+                else -> 0
+            }
+            3 -> when {
+                load >= 75.0 -> 75
+                load >= 50.0 -> 50
+                load >= 25.0 -> 33
+                else -> 0
+            }
+            else -> 0
+        }
+        return maxOf(baseMin, frequencyAtPercent(table, percent, true))
+    }
 
     fun applyMode(mode: Mode): TickResult {
         if (!DeviceBuildIdentity.current().isSamsungA5560()) {
@@ -68,29 +126,17 @@ class A55PerformanceController(context: Context) {
                 failed = true
                 continue
             }
-            val highest = freqs.last()
-            val lowest = freqs.first()
-            val targetMax = when (mode) {
-                Mode.POWER_SAVE -> freqs[(freqs.size - 1) * 3 / 4]
-                Mode.AGGRESSIVE -> thermalCap(freqs, highest, nextStage)
-            }
-            val targetMin = when (mode) {
-                Mode.POWER_SAVE -> lowest
-                Mode.AGGRESSIVE -> {
-                    val clusterLoad = clusterLoad(snapshot, cpuClusters[index])
-                    val floorIndex = when {
-                        clusterLoad >= 75.0 -> (freqs.size - 1) * 3 / 4
-                        clusterLoad >= 50.0 -> (freqs.size - 1) / 2
-                        clusterLoad >= 25.0 -> (freqs.size - 1) / 3
-                        else -> 0
-                    }
-                    minOf(freqs[floorIndex], targetMax)
-                }
-            }
-            val governor = when (mode) {
-                Mode.POWER_SAVE -> if ("conservative" in governors) "conservative" else "powersave"
-                Mode.AGGRESSIVE -> if ("schedutil" in governors) "schedutil" else cpu.getCurrentScalingGovernor(index)
-            }
+            val profile = profileFor(mode)
+            val littleCluster = index == 0
+            val minPercent = if (littleCluster) profile.littleMinPercent else profile.bigMinPercent
+            val maxPercent = if (littleCluster) profile.littleMaxPercent else profile.bigMaxPercent
+            val baseMin = frequencyAtPercent(freqs, minPercent, true)
+            val modeMax = frequencyAtPercent(freqs, maxPercent, false)
+            val targetMax = thermalCap(freqs, modeMax, nextStage)
+            val clusterLoad = clusterLoad(snapshot, cpuClusters[index])
+            val targetMin = minOf(dynamicFloor(freqs, baseMin, clusterLoad, profile.floorLevel), targetMax)
+            val governor = profile.cpuGovernors.firstOrNull { it in governors }
+                ?: cpu.getCurrentScalingGovernor(index)
             if (governor.isNotBlank() && governor in governors) {
                 cpu.setGovernor(governor, index)
                 if (cpu.getCurrentScalingGovernor(index) != governor) failed = true
@@ -115,17 +161,13 @@ class A55PerformanceController(context: Context) {
 
         val gpuTable = GpuUtils.getAvailableFreqs().mapNotNull { it.toLongOrNull() }.distinct().sorted()
         if (gpuTable.size >= 2) {
-            val gpuMax = when (mode) {
-                Mode.POWER_SAVE -> gpuTable[(gpuTable.size - 1) * 3 / 4]
-                Mode.AGGRESSIVE -> thermalCap(gpuTable, gpuTable.last(), nextStage)
-            }
+            val profile = profileFor(mode)
+            val modeGpuMax = frequencyAtPercent(gpuTable, profile.gpuMaxPercent, false)
+            val gpuMax = thermalCap(gpuTable, modeGpuMax, nextStage)
             val gpuMin = gpuTable.first()
-            val gpuGovernor = when (mode) {
-                Mode.POWER_SAVE -> "conservative"
-                // Xclipse has no performance governor; interactive is selected only
-                // when the live driver advertises it. Otherwise retain current policy.
-                Mode.AGGRESSIVE -> if ("interactive" in GpuUtils.getGovernors()) "interactive" else GpuUtils.getGovernor().trim()
-            }
+            val gpuGovernors = GpuUtils.getGovernors().toSet()
+            val gpuGovernor = profile.gpuGovernors.firstOrNull { it in gpuGovernors }
+                ?: GpuUtils.getGovernor().trim()
             if (gpuGovernor.isNotBlank() && gpuGovernor in GpuUtils.getGovernors()) {
                 if (!GpuUtils.setA55Governor(gpuGovernor)) failed = true
             }
@@ -154,7 +196,12 @@ class A55PerformanceController(context: Context) {
                 "A hardware write did not pass read-back verification; original values were restored where possible")
         }
         return result(true, mode, hottest, load, GpuUtils.getGpuFreq().ifBlank { "?" }, memory,
-            if (mode == Mode.AGGRESSIVE) "Aggressive adaptive control active (thermal stage $nextStage)" else "Power-save control active")
+            when (mode) {
+                Mode.POWER_SAVE -> "Power-save adaptive control active (thermal stage $nextStage)"
+                Mode.BALANCED -> "Balanced adaptive control active (thermal stage $nextStage)"
+                Mode.PERFORMANCE -> "Performance adaptive control active (thermal stage $nextStage)"
+                Mode.AGGRESSIVE -> "Aggressive adaptive control active (thermal stage $nextStage)"
+            })
     }
 
     fun restoreBaseline(): Boolean {
@@ -305,13 +352,14 @@ class A55PerformanceController(context: Context) {
     }
 
     private fun <T : Comparable<T>> thermalCap(table: List<T>, maximum: T, stage: Int): T {
+        val ceilingIndex = table.indexOf(maximum).takeIf { it >= 0 } ?: table.lastIndex
         val index = when (stage) {
-            1 -> (table.size - 1) * 3 / 4
-            2 -> (table.size - 1) / 2
-            3 -> (table.size - 1) / 3
-            else -> table.size - 1
+            1 -> ceilingIndex * 3 / 4
+            2 -> ceilingIndex / 2
+            3 -> ceilingIndex / 3
+            else -> ceilingIndex
         }
-        return table[index]
+        return table[index.coerceIn(0, table.lastIndex)]
     }
 
     private fun hottestTemperature(snapshot: A55HardwareSnapshot): Double? {
@@ -344,9 +392,10 @@ class A55PerformanceController(context: Context) {
         val mem = snapshot.nodes.firstOrNull { it.path == "/proc/meminfo" }?.value.orEmpty()
         val available = Regex("MemAvailable:\\s+(\\d+)").find(mem)?.groupValues?.getOrNull(1)
         val psi = snapshot.nodes.firstOrNull { it.path == "/proc/pressure/memory" }?.value.orEmpty()
-            .lineSequence().firstOrNull { it.startsWith("some ") }
+            .lineSequence().filter { it.startsWith("some ") || it.startsWith("full ") }
+            .joinToString(" | ")
         val zram = try { KeepShellPublic.doCmdSync("cat /sys/block/zram0/mm_stat 2>/dev/null").trim() } catch (_: Exception) { "" }
-        return "MemAvailable=${available ?: "?"} kB; PSI=${psi ?: "unavailable"}; ZRAM mm_stat=${zram.ifBlank { "unavailable" }}"
+        return "MemAvailable=${available ?: "?"} kB; PSI=${psi.ifBlank { "unavailable" }}; ZRAM mm_stat=${zram.ifBlank { "unavailable" }}"
     }
 
     private fun currentBootId(): String? = try {
