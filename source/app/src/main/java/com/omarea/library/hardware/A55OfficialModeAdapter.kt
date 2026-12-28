@@ -198,7 +198,7 @@ object A55OfficialModeAdapter {
             rollbackCpuAndPlatform()
             return false
         }
-        val gpuGovernor = if (source == "SOURCE_SCENE_CONSERVATIVE") "conservative" else "interactive"
+        val gpuGovernor = if (source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE) "conservative" else "interactive"
         val allowedGpuGovernor = GpuUtils.getGovernors().firstOrNull { it == gpuGovernor }
             ?: GpuUtils.getGovernors().firstOrNull { it == "conservative" }
             ?: GpuUtils.getGovernors().firstOrNull { it == "static" }
