@@ -81,7 +81,8 @@ class ActivityCpuControl : ActivityBase() {
             a55GpuMaxWritable = GpuUtils.isA55NodeWritable("gpu_max_clock")
             a55GpuGovernorWritable = GpuUtils.isA55NodeWritable("gpu_governor")
         }
-        qualcommThermalSupported = thermalControlUtils.isSupported()
+        // A55 is Exynos; never expose Qualcomm msm_thermal controls on this model.
+        qualcommThermalSupported = !a55Device && thermalControlUtils.isSupported()
 
         if (supportedGPU) {
             adrenoGovernors = GpuUtils.getGovernors()
