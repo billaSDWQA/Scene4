@@ -555,12 +555,105 @@ public class CpuFrequencyUtils {
     }
     */
 
+    private boolean isA55CpuSetGroup(String group) {
+        return "system-background".equals(group) || "background".equals(group) ||
+                "foreground".equals(group) || "top-app".equals(group) ||
+                "dexopt".equals(group) || "midground".equals(group) ||
+                "foreground_window".equals(group) || "sf".equals(group) ||
+                "camera-daemon".equals(group) || "restricted".equals(group);
+    }
+
+    public String getA55CpuSet(String group) {
+        if (!isSamsungA55Device() || !isA55CpuSetGroup(group)) return "";
+        String path = "/dev/cpuset/" + group + "/cpus";
+        if (!new File(path).exists()) return "";
+        String value = KernelProrp.INSTANCE.getProp(path).trim();
+        return "error".equalsIgnoreCase(value) ? "" : value;
+    }
+
+    /** Write only to known cpuset group paths and verify the kernel read-back. */
+    public boolean setA55CpuSet(String group, String requested) {
+        if (!isSamsungA55Device() || !isA55CpuSetGroup(group) ||
+                !KeepShellPublic.INSTANCE.checkRoot()) return false;
+        String path = "/dev/cpuset/" + group + "/cpus";
+        if (!new File(path).exists()) return false;
+        String[] parsed = A55PolicySafety.parseCpuList(requested);
+        if (parsed.length == 0) return false;
+        StringBuilder canonical = new StringBuilder();
+        for (String id : parsed) {
+            int cpu;
+            try { cpu = Integer.parseInt(id); } catch (NumberFormatException ex) { return false; }
+            if (cpu < 0 || cpu >= 8) return false;
+            if (canonical.length() > 0) canonical.append(',');
+            canonical.append(cpu);
+        }
+        String old = getA55CpuSet(group);
+        if (old.isEmpty()) return false;
+        if (sameA55CpuList(old, canonical.toString())) return true;
+        String output = KeepShellPublic.INSTANCE.doCmdSync(
+                "p='" + path + "'; [ -w \"$p\" ] || exit 1; " +
+                "printf '%s\\n' '" + canonical + "' > \"$p\"");
+        boolean verified = output != null && !output.toLowerCase(Locale.ROOT).contains("error") &&
+                sameA55CpuList(getA55CpuSet(group), canonical.toString());
+        if (!verified) {
+            String safeOld = old.replaceAll("[^0-9,\\- ]", "");
+            KeepShellPublic.INSTANCE.doCmdSync(
+                    "p='" + path + "'; printf '%s\\n' '" + safeOld + "' > \"$p\"");
+        }
+        return verified;
+    }
+
+    private boolean sameA55CpuList(String left, String right) {
+        String[] a = A55PolicySafety.parseCpuList(left);
+        String[] b = A55PolicySafety.parseCpuList(right);
+        return a.length > 0 && Arrays.equals(a, b);
+    }
+
+    public boolean isA55CoreOnlineNodeWritable(int coreIndex) {
+        if (!isSamsungA55Device() || coreIndex < 0 || coreIndex >= 8) return false;
+        String path = "/sys/devices/system/cpu/cpu" + coreIndex + "/online";
+        if (!new File(path).exists()) return coreIndex == 0 || coreIndex == 4;
+        String result = KeepShellPublic.INSTANCE.doCmdSync(
+                "[ -w '" + path + "' ] && echo __A55_WRITABLE__");
+        return result != null && result.contains("__A55_WRITABLE__");
+    }
+
+    /** Keep CPU0 and CPU4 online and never offline the last CPU in either policy. */
+    public boolean setA55CoreOnlineState(int coreIndex, boolean online) {
+        if (!isSamsungA55Device() || coreIndex < 0 || coreIndex >= 8 ||
+                !KeepShellPublic.INSTANCE.checkRoot()) return false;
+        if (coreIndex == 0 || coreIndex == 4) return online && getCoreOnlineState(coreIndex);
+        String path = "/sys/devices/system/cpu/cpu" + coreIndex + "/online";
+        if (!new File(path).exists() || !isA55CoreOnlineNodeWritable(coreIndex)) return false;
+        if (getCoreOnlineState(coreIndex) == online) return true;
+        if (!online) {
+            int start = coreIndex < 4 ? 0 : 4;
+            int end = start + 4;
+            int onlineCount = 0;
+            for (int cpu = start; cpu < end; cpu++) {
+                if (getCoreOnlineState(cpu)) onlineCount++;
+            }
+            if (onlineCount <= 1) return false;
+        }
+        String value = online ? "1" : "0";
+        String output = KeepShellPublic.INSTANCE.doCmdSync(
+                "p='" + path + "'; [ -w \"$p\" ] || exit 1; " +
+                "printf '%s\\n' '" + value + "' > \"$p\"");
+        return output != null && !output.toLowerCase(Locale.ROOT).contains("error") &&
+                getCoreOnlineState(coreIndex) == online;
+    }
+
     public boolean getCoreOnlineState(int coreIndex) {
         return KernelProrp.INSTANCE.getProp("/sys/devices/system/cpu/cpu0/online".replace("cpu0", "cpu" + coreIndex)).equals("1");
     }
 
     public void setCoreOnlineState(int coreIndex, boolean online) {
-        if (isSamsungA55Device()) return;
+        if (isSamsungA55Device()) {
+            if (!setA55CoreOnlineState(coreIndex, online)) {
+                android.util.Log.w("Scene4-A55", "CPU online state write/read-back failed for cpu" + coreIndex);
+            }
+            return;
+        }
         ArrayList<String> commands = new ArrayList<>();
         if (exynosCpuhotplugSupport() && getExynosHotplug()) {
             commands.add("echo 0 > /sys/devices/system/cpu/cpuhotplug/enabled;");
