@@ -57,8 +57,15 @@ class A55PerformanceService : Service() {
 
         val preferences = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!preferences.getBoolean(KEY_ENABLED, false)) {
+            // Migration safety: an older sticky service may restart without the
+            // explicit enabled flag. Restore its old baseline before exiting.
             running = false
-            stopSelfResult(startId)
+            stopStartId = startId
+            startForeground(NOTIFICATION_ID, notification("Restoring previous A55 controller state…"))
+            ensureWorker()
+            handler?.removeCallbacks(tick)
+            handler?.removeCallbacks(restoreTask)
+            handler?.post(restoreTask)
             return START_NOT_STICKY
         }
         val requested = intent?.getStringExtra(EXTRA_MODE)
