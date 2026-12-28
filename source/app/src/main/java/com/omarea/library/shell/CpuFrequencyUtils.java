@@ -79,11 +79,21 @@ public class CpuFrequencyUtils {
 
     private File[] getA55PolicyDirectories() {
         File root = new File("/sys/devices/system/cpu/cpufreq");
-        File[] policies = root.listFiles((dir, name) -> name.matches("policy[0-9]+"));
+        File[] policies = root.listFiles(new java.io.FilenameFilter() {
+            @Override
+            public boolean accept(File dir, String name) {
+                return name.matches("policy[0-9]+");
+            }
+        });
         if (policies != null) {
-            java.util.Arrays.sort(policies, (a, b) ->
-                    Integer.compare(Integer.parseInt(a.getName().substring(6)),
-                            Integer.parseInt(b.getName().substring(6))));
+            java.util.Arrays.sort(policies, new java.util.Comparator<File>() {
+                @Override
+                public int compare(File a, File b) {
+                    int left = Integer.parseInt(a.getName().substring(6));
+                    int right = Integer.parseInt(b.getName().substring(6));
+                    return left < right ? -1 : (left == right ? 0 : 1);
+                }
+            });
         }
         return policies == null ? new File[0] : policies;
     }
