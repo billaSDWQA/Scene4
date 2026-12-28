@@ -181,8 +181,14 @@ object A55OfficialModeAdapter {
             return false
         }
 
-        val gpuMin = choose(GpuUtils.getAvailableFreqs(), 0, true) ?: return false
-        val gpuMax = choose(GpuUtils.getAvailableFreqs(), 100, false) ?: return false
+        val gpuMin = choose(GpuUtils.getAvailableFreqs(), 0, true) ?: run {
+            rollbackCpuAndPlatform()
+            return false
+        }
+        val gpuMax = choose(GpuUtils.getAvailableFreqs(), 100, false) ?: run {
+            rollbackCpuAndPlatform()
+            return false
+        }
         val gpuGovernor = if (source == "SOURCE_SCENE_CONSERVATIVE") "conservative" else "interactive"
         val allowedGpuGovernor = GpuUtils.getGovernors().firstOrNull { it == gpuGovernor }
             ?: GpuUtils.getGovernors().firstOrNull { it == "conservative" }
