@@ -17,6 +17,8 @@ import com.omarea.common.shell.KeepShellPublic
 import com.omarea.common.ui.DialogHelper
 import com.omarea.common.ui.ProgressBarDialog
 import com.omarea.data.GlobalStatus
+import com.omarea.data.EventBus
+import com.omarea.data.EventType
 import com.omarea.library.device.GpuInfo
 import com.omarea.library.shell.*
 import com.omarea.model.CpuCoreInfo
@@ -26,6 +28,7 @@ import com.omarea.store.SpfConfig
 import com.omarea.ui.AdapterCpuCores
 import com.omarea.utils.AccessibleServiceHelper
 import com.omarea.vtools.R
+import com.omarea.vtools.services.A55PerformanceService
 import com.omarea.vtools.dialogs.DialogElectricityUnit
 import kotlinx.android.synthetic.main.fragment_home.*
 import kotlinx.coroutines.*
@@ -36,6 +39,7 @@ import kotlin.collections.HashMap
 
 class FragmentHome : androidx.fragment.app.Fragment() {
     private val modeSwitcher = ModeSwitcher()
+    private var a55Device = false
     private var mGpuInfo: GpuInfo? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
@@ -73,6 +77,16 @@ class FragmentHome : androidx.fragment.app.Fragment() {
         batteryManager = context!!.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
 
         globalSPF = context!!.getSharedPreferences(SpfConfig.GLOBAL_SPF, Context.MODE_PRIVATE)
+
+        a55Device = Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                Build.MODEL.equals("SM-A5560", ignoreCase = true)
+        if (a55Device) {
+            // The official home quick-switch row becomes exactly two modes on A55.
+            // Keep the original Scene CPU configuration screen and all other devices unchanged.
+            btn_defaultmode.visibility = View.GONE
+            btn_gamemode.visibility = View.GONE
+            btn_fastmode.text = "激進"
+        }
 
         btn_powersave.setOnClickListener {
             installConfig(ModeSwitcher.POWERSAVE)
@@ -182,7 +196,8 @@ class FragmentHome : androidx.fragment.app.Fragment() {
         }
         activity!!.title = getString(R.string.app_name)
 
-        if (globalSPF.getBoolean(SpfConfig.HOME_QUICK_SWITCH, true) && (CpuConfigInstaller().dynamicSupport(Scene.context) || modeSwitcher.modeConfigCompleted())) {
+        if (a55Device || (globalSPF.getBoolean(SpfConfig.HOME_QUICK_SWITCH, true) &&
+                (CpuConfigInstaller().dynamicSupport(Scene.context) || modeSwitcher.modeConfigCompleted()))) {
             powermode_toggles.visibility = View.VISIBLE
         } else {
             powermode_toggles.visibility = View.GONE
@@ -417,6 +432,37 @@ class FragmentHome : androidx.fragment.app.Fragment() {
     }
 
     private fun installConfig(toMode: String) {
+        if (a55Device) {
+            val aggressive = toMode != ModeSwitcher.POWERSAVE
+            val storedMode = if (aggressive) ModeSwitcher.FAST else ModeSwitcher.POWERSAVE
+            // The old Scene dynamic-response service may reapply a static profile.
+            // The A55 controller replaces that path with one adaptive foreground service.
+            if (globalSPF.getBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL,
+                            SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL_DEFAULT)) {
+                globalSPF.edit().putBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL, false).apply()
+                EventBus.publish(EventType.SCENE_CONFIG)
+            }
+            val progressBarDialog = ProgressBarDialog(this.activity!!, "a55-mode-switch")
+            progressBarDialog.showDialog(getString(R.string.please_wait))
+            GlobalScope.launch(Dispatchers.Main) {
+                try {
+                    A55PerformanceService.start(context!!, aggressive)
+                    modeSwitcher.setCurrent(storedMode, "")
+                    globalSPF.edit().putString(SpfConfig.GLOBAL_SPF_POWERCFG, storedMode).apply()
+                    setModeState()
+                    maxFreqs.clear()
+                    minFreqs.clear()
+                    updateInfo()
+                } catch (ex: Exception) {
+                    Toast.makeText(context, "A55 調度啟動失敗：" + (ex.message ?: ex.javaClass.simpleName),
+                            Toast.LENGTH_LONG).show()
+                } finally {
+                    progressBarDialog.hideDialog()
+                }
+            }
+            return
+        }
+
         val dynamic = AccessibleServiceHelper().serviceRunning(context!!) && spf.getBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL, SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL_DEFAULT)
         if (!dynamic && ModeSwitcher.getCurrentPowerMode() == toMode) {
             modeSwitcher.setCurrent("", "")
