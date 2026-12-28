@@ -36,6 +36,22 @@ public class GpuUtils {
     }
 
     public static String getMemoryUsage() {
+        // Xclipse exports a per-process allocation table and a byte-count total.
+        // Parse only the explicit total row; never infer GPU memory from system RAM.
+        if (isSamsungA55Model()) {
+            String raw = KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/mem_info'");
+            java.util.regex.Matcher matcher = java.util.regex.Pattern
+                    .compile("(?m)^\\s*total:\\s*([0-9]{1,20})\\s*$")
+                    .matcher(raw == null ? "" : raw);
+            if (matcher.find()) {
+                try {
+                    long bytes = Long.parseLong(matcher.group(1));
+                    return (bytes / 1024L / 1024L) + "MB";
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            return "?MB";
+        }
         // MTK cat /proc/mali/memory_usage | grep "Total" | cut -f2 -d "(" | cut -f1 -d " "
         if (isMTK()) {
             String bytes = KeepShellPublic.INSTANCE.doCmdSync(GPU_MEMORY_CMD1);
@@ -154,10 +170,27 @@ public class GpuUtils {
     }
 
     public static int getGpuLoad() {
-        // Xclipse utilization candidates have not yet been unit-validated on SM-A5560.
-        // Never label a raw gpu_busy counter as a percentage.
+        // Xclipse exposes an explicit utilization interface under its sgpu
+        // devfreq device. Accept only a declared source and a 0..100 result.
+        // gpu_busy is a separate counter and is deliberately not parsed here.
         if (isSamsungA55Model()) {
-            return -1;
+            String base = "/sys/class/devfreq/10e00000.sgpu/interface/";
+            String available = KeepShellPublic.INSTANCE.doCmdSync(
+                    "cat '" + base + "available_utilization_sources'").trim();
+            String source = KeepShellPublic.INSTANCE.doCmdSync(
+                    "cat '" + base + "utilization_source'").trim();
+            if (available.isEmpty() || source.isEmpty() ||
+                    !java.util.Arrays.asList(available.split("\\\\s+")).contains(source)) {
+                return -1;
+            }
+            String raw = KeepShellPublic.INSTANCE.doCmdSync(
+                    "cat '" + base + "current_utilization'").trim();
+            try {
+                int value = Integer.parseInt(raw);
+                return value >= 0 && value <= 100 ? value : -1;
+            } catch (NumberFormatException ignored) {
+                return -1;
+            }
         }
         if (GPU_LOAD_PATH == null) {
             String[] paths = new String[]{
