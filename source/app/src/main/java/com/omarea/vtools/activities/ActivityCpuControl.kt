@@ -454,10 +454,10 @@ class ActivityCpuControl : ActivityBase() {
 
     private fun getClusterGovernors(cluster: Int): Array<String> {
         val freqs = cluterGovernors[cluster]
-        if (freqs == null || freqs.size < 2) {
-            cluterFreqs[cluster] = CpuFrequencyUtil.getAvailableGovernors(cluster)
+        if (freqs == null || freqs.isEmpty()) {
+            cluterGovernors[cluster] = CpuFrequencyUtil.getAvailableGovernors(cluster)
         }
-        return cluterGovernors[cluster]!!
+        return cluterGovernors[cluster] ?: emptyArray()
     }
 
     private fun bindClusterConfig(cluster: Int) {
