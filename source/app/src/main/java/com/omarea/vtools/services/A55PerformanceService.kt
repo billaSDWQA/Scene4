@@ -50,8 +50,12 @@ class A55PerformanceService : Service() {
         }
 
         val requested = intent?.getStringExtra(EXTRA_MODE)
-        mode = if (requested == MODE_AGGRESSIVE) A55PerformanceController.Mode.AGGRESSIVE
-            else A55PerformanceController.Mode.POWER_SAVE
+        mode = when (requested) {
+            MODE_BALANCED -> A55PerformanceController.Mode.BALANCED
+            MODE_PERFORMANCE -> A55PerformanceController.Mode.PERFORMANCE
+            MODE_AGGRESSIVE -> A55PerformanceController.Mode.AGGRESSIVE
+            else -> A55PerformanceController.Mode.POWER_SAVE
+        }
         startForeground(NOTIFICATION_ID, notification("Starting A55 controller…"))
         if (!running) {
             running = true
@@ -78,7 +82,12 @@ class A55PerformanceService : Service() {
                 manager.notify(NOTIFICATION_ID, notification(text))
                 getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                     .putString(KEY_STATUS, text)
-                    .putString(KEY_MODE, if (mode == A55PerformanceController.Mode.AGGRESSIVE) MODE_AGGRESSIVE else MODE_POWER_SAVE)
+                    .putString(KEY_MODE, when (mode) {
+                        A55PerformanceController.Mode.POWER_SAVE -> MODE_POWER_SAVE
+                        A55PerformanceController.Mode.BALANCED -> MODE_BALANCED
+                        A55PerformanceController.Mode.PERFORMANCE -> MODE_PERFORMANCE
+                        A55PerformanceController.Mode.AGGRESSIVE -> MODE_AGGRESSIVE
+                    })
                     .apply()
                 if (!result.ok) {
                     // A failed write/read-back must not be retried as a fresh tuning
@@ -161,6 +170,8 @@ class A55PerformanceService : Service() {
         const val ACTION_STOP = "com.omarea.vtools.action.A55_STOP"
         const val EXTRA_MODE = "a55_mode"
         const val MODE_POWER_SAVE = "power_save"
+        const val MODE_BALANCED = "balanced"
+        const val MODE_PERFORMANCE = "performance"
         const val MODE_AGGRESSIVE = "aggressive"
         private const val CHANNEL_ID = "scene4_a55_adaptive"
         private const val NOTIFICATION_ID = 5504
@@ -170,11 +181,22 @@ class A55PerformanceService : Service() {
         const val KEY_STATUS = "status"
         const val KEY_MODE = "mode"
 
-        fun start(context: Context, aggressive: Boolean) {
+        fun start(context: Context, mode: A55PerformanceController.Mode) {
+            val value = when (mode) {
+                A55PerformanceController.Mode.POWER_SAVE -> MODE_POWER_SAVE
+                A55PerformanceController.Mode.BALANCED -> MODE_BALANCED
+                A55PerformanceController.Mode.PERFORMANCE -> MODE_PERFORMANCE
+                A55PerformanceController.Mode.AGGRESSIVE -> MODE_AGGRESSIVE
+            }
             val intent = Intent(context, A55PerformanceService::class.java)
-                .putExtra(EXTRA_MODE, if (aggressive) MODE_AGGRESSIVE else MODE_POWER_SAVE)
+                .putExtra(EXTRA_MODE, value)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
             else context.startService(intent)
+        }
+
+        fun start(context: Context, aggressive: Boolean) {
+            start(context, if (aggressive) A55PerformanceController.Mode.AGGRESSIVE
+                else A55PerformanceController.Mode.POWER_SAVE)
         }
 
         fun stop(context: Context) {
