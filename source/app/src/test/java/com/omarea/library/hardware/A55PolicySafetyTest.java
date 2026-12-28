@@ -276,4 +276,14 @@ public class A55PolicySafetyTest {
                 new Class<?>[]{String.class, String.class}, "gpu_governor", "simple_ondemand"));
     }
 
+
+    @Test
+    public void blocksRawLegacyPowerProfilesOnlyOnA55() throws Exception {
+        assertTrue((Boolean) call("isLegacyPowerConfigBlocked",
+                new Class<?>[]{boolean.class, boolean.class}, true, false));
+        assertFalse((Boolean) call("isLegacyPowerConfigBlocked",
+                new Class<?>[]{boolean.class, boolean.class}, true, true));
+        assertFalse((Boolean) call("isLegacyPowerConfigBlocked",
+                new Class<?>[]{boolean.class, boolean.class}, false, false));
+    }
 }
