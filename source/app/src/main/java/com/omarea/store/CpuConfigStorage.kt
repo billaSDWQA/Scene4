@@ -204,6 +204,7 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
 
         val currentMin = GpuUtils.getMinFreq().trim()
         val currentMax = GpuUtils.getMaxFreq().trim()
+        val currentGovernor = GpuUtils.getGovernor().trim()
         try {
             val oldMin = currentMin.toLong()
             val oldMax = currentMax.toLong()
