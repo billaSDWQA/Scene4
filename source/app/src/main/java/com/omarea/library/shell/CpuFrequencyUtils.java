@@ -72,6 +72,42 @@ public class CpuFrequencyUtils {
                 "printf '%s\\n' \"$v\" > \"$p/$n\" 2>/dev/null;; esac; fi";
     }
 
+    private File[] getA55PolicyDirectories() {
+        File root = new File("/sys/devices/system/cpu/cpufreq");
+        File[] policies = root.listFiles((dir, name) -> name.matches("policy[0-9]+"));
+        if (policies != null) {
+            java.util.Arrays.sort(policies, (a, b) ->
+                    Integer.compare(Integer.parseInt(a.getName().substring(6)),
+                            Integer.parseInt(b.getName().substring(6))));
+        }
+        return policies == null ? new File[0] : policies;
+    }
+
+    private String getA55PolicyPath(Integer cluster) {
+        if (cluster == null || cluster < 0) return "";
+        File[] policies = getA55PolicyDirectories();
+        return cluster < policies.length ? policies[cluster].getAbsolutePath() : "";
+    }
+
+    private String readA55PolicyValue(Integer cluster, String node) {
+        String policy = getA55PolicyPath(cluster);
+        if (policy.isEmpty()) return "";
+        return KernelProrp.INSTANCE.getProp(policy + "/" + node);
+    }
+
+    private void writeA55PolicyValue(Integer cluster, String node, String value, boolean frequency) {
+        String policy = getA55PolicyPath(cluster);
+        if (policy.isEmpty() || value == null) return;
+        if (frequency ? !value.matches("[0-9]{1,12}") : !value.matches("[A-Za-z0-9_-]{1,40}")) return;
+        String allowNode = frequency ? "scaling_available_frequencies" : "scaling_available_governors";
+        String targetNode = policy + "/" + node;
+        String command = "p='" + policy + "'; v='" + value + "'; " +
+                "if [ -r \"$p/" + allowNode + "\" ] && [ -w '" + targetNode + "' ]; then " +
+                "a=$(cat \"$p/" + allowNode + "\"); case \" $a \" in *\" $v \"*) " +
+                "printf '%s\\n' \"$v\" > '" + targetNode + "' 2>/dev/null;; esac; fi";
+        KeepShellPublic.INSTANCE.doCmdSync(command);
+    }
+
     private boolean isMTK() {
         if (platform == null) {
             platform = new PlatformUtils().getCPUName();
@@ -88,6 +124,10 @@ public class CpuFrequencyUtils {
     }
 
     public String[] getAvailableFrequencies(Integer cluster) {
+        if (isSamsungA55Device()) {
+            String value = readA55PolicyValue(cluster, "scaling_available_frequencies").trim();
+            return value.isEmpty() ? new String[]{} : value.split("[ ]+");
+        }
         if (cluster >= getClusterInfo().size()) {
             return new String[]{};
         }
@@ -107,6 +147,7 @@ public class CpuFrequencyUtils {
     }
 
     public String getCurrentMaxFrequency(Integer cluster) {
+        if (isSamsungA55Device()) return readA55PolicyValue(cluster, "scaling_max_freq");
         if (cluster >= getClusterInfo().size()) {
             return "";
         }
@@ -119,6 +160,7 @@ public class CpuFrequencyUtils {
     }
 
     public String getCurrentFrequency(Integer cluster) {
+        if (isSamsungA55Device()) return readA55PolicyValue(cluster, "scaling_cur_freq");
         if (cluster >= getClusterInfo().size()) {
             return "";
         }
@@ -132,6 +174,7 @@ public class CpuFrequencyUtils {
     }
 
     public String getCurrentMinFrequency(Integer cluster) {
+        if (isSamsungA55Device()) return readA55PolicyValue(cluster, "scaling_min_freq");
         if (cluster >= getClusterInfo().size()) {
             return "";
         }
@@ -144,6 +187,10 @@ public class CpuFrequencyUtils {
     }
 
     public String[] getAvailableGovernors(Integer cluster) {
+        if (isSamsungA55Device()) {
+            String value = readA55PolicyValue(cluster, "scaling_available_governors").trim();
+            return value.isEmpty() ? new String[]{} : value.split("[ ]+");
+        }
         if (cluster >= getClusterInfo().size()) {
             return new String[]{};
         }
@@ -153,6 +200,7 @@ public class CpuFrequencyUtils {
     }
 
     public String getCurrentScalingGovernor(Integer cluster) {
+        if (isSamsungA55Device()) return readA55PolicyValue(cluster, "scaling_governor");
         if (cluster >= getClusterInfo().size()) {
             return "";
         }
@@ -180,6 +228,10 @@ public class CpuFrequencyUtils {
     }
 
     public void setMinFrequency(String minFrequency, Integer cluster) {
+        if (isSamsungA55Device()) {
+            writeA55PolicyValue(cluster, "scaling_min_freq", minFrequency, true);
+            return;
+        }
         if (cluster >= getClusterInfo().size()) {
             return;
         }
@@ -230,6 +282,10 @@ public class CpuFrequencyUtils {
     */
 
     public void setMaxFrequency(String maxFrequency, Integer cluster) {
+        if (isSamsungA55Device()) {
+            writeA55PolicyValue(cluster, "scaling_max_freq", maxFrequency, true);
+            return;
+        }
         if (cluster >= getClusterInfo().size()) {
             return;
         }
@@ -261,6 +317,10 @@ public class CpuFrequencyUtils {
     }
 
     public void setGovernor(String governor, Integer cluster) {
+        if (isSamsungA55Device()) {
+            writeA55PolicyValue(cluster, "scaling_governor", governor, false);
+            return;
+        }
         if (cluster >= getClusterInfo().size()) {
             return;
         }
@@ -377,6 +437,16 @@ public class CpuFrequencyUtils {
     }
 
     public ArrayList<String[]> getClusterInfo() {
+        if (isSamsungA55Device()) {
+            if (cpuClusterInfo == null) {
+                cpuClusterInfo = new ArrayList<>();
+                for (File policy : getA55PolicyDirectories()) {
+                    String related = KernelProrp.INSTANCE.getProp(policy.getAbsolutePath() + "/related_cpus").trim();
+                    if (!related.isEmpty()) cpuClusterInfo.add(related.split("[ ]+"));
+                }
+            }
+            return cpuClusterInfo;
+        }
         if (cpuClusterInfo != null) {
             return cpuClusterInfo;
         }
