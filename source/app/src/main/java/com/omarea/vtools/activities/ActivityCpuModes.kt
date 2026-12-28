@@ -300,8 +300,12 @@ class ActivityCpuModes : ActivityBase() {
 
     private fun updateState() {
         val outsideInstalled = configInstaller.outsideConfigInstalled()
-        configFileInstalled = outsideInstalled || configInstaller.insideConfigInstalled()
         author = ModeSwitcher.getCurrentSource()
+        configFileInstalled = outsideInstalled || configInstaller.insideConfigInstalled() ||
+                (Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
+                        Build.MODEL.equals("SM-A5560", ignoreCase = true) &&
+                        (author == ModeSwitcher.SOURCE_SCENE_ACTIVE ||
+                                author == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE))
 
         if (author == ModeSwitcher.SOURCE_NONE) {
             quick_switch.visibility = View.GONE
