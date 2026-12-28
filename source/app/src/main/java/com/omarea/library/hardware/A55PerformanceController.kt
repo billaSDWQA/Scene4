@@ -151,7 +151,7 @@ class A55PerformanceController(context: Context) {
                 continue
             }
             if (targetMax < currentMin) {
-                cpu.setMinFrequency(lowest.toString(), index)
+                cpu.setMinFrequency(freqs.first().toString(), index)
             }
             cpu.setMaxFrequency(targetMax.toString(), index)
             cpu.setMinFrequency(minOf(targetMin, targetMax).toString(), index)
