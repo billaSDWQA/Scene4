@@ -176,6 +176,14 @@ open class ModeSwitcher {
     // init
     // TODO:看什么时候清空缓存
     internal fun initPowerCfg(): ModeSwitcher {
+        // Raw powercfg scripts are not a supported A55 profile source.
+        // Return before inspecting, preparing or marking a legacy script as initialized.
+        if (DeviceBuildIdentity.current().isSamsungA5560()) {
+            configProvider = ""
+            inited = false
+            lastInitProvider = ""
+            return this
+        }
         val installer = CpuConfigInstaller()
         if (installer.outsideConfigInstalled()) {
             configProvider = OUTSIDE_POWER_CFG_PATH
