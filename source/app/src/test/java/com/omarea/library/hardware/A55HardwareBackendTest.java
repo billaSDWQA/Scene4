@@ -155,4 +155,18 @@ public class A55HardwareBackendTest {
                 "__CPU_STAT_SECOND_END__\\n";
         assertTrue(parseCpuLoads(output).isEmpty());
     }
+
+    @Test
+    public void cpuGuestCountersAreNotDoubleCounted() throws Exception {
+        String output =
+                "__CPU_STAT_FIRST_BEGIN__\\n" +
+                "__CPU_STAT_DATA__cpu 100 0 50 850 0 0 0 0 50 0\\n" +
+                "__CPU_STAT_FIRST_END__\\n" +
+                "__CPU_STAT_SECOND_BEGIN__\\n" +
+                "__CPU_STAT_DATA__cpu 120 0 60 920 0 0 0 0 60 0\\n" +
+                "__CPU_STAT_SECOND_END__\\n";
+        List<Object> loads = parseCpuLoads(output);
+        assertEquals(1, loads.size());
+        assertEquals("30.0", getter(loads.get(0), "getLoadPercent"));
+    }
 }
