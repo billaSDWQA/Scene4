@@ -6,6 +6,8 @@ import android.util.Log
 import com.omarea.Scene
 import com.omarea.common.shared.FileWrite
 import com.omarea.common.shell.KeepShellPublic
+import com.omarea.library.hardware.DeviceBuildIdentity
+import com.omarea.library.hardware.A55PolicySafety
 import com.omarea.library.shell.PropsUtils
 import com.omarea.store.CpuConfigStorage
 import com.omarea.store.SpfConfig
@@ -163,6 +165,11 @@ open class ModeSwitcher {
     }
 
     private fun keepShellExec(cmd: String) {
+        // Defense in depth: never execute raw vendor powercfg shell scripts on A55.
+        if (DeviceBuildIdentity.current().isSamsungA5560()) {
+            Log.w("Scene-A55", "Blocked legacy powercfg shell execution")
+            return
+        }
         KeepShellPublic.secondaryKeepShell.doCmdSync(cmd)
     }
 
@@ -197,6 +204,13 @@ open class ModeSwitcher {
         // TODO: mode == IGONED 的处理
         if (mode != IGONED) {
             val source = getCurrentSource()
+            val isA55 = DeviceBuildIdentity.current().isSamsungA5560()
+            val isStructuredCustomProfile = source == SOURCE_SCENE_CUSTOM
+            if (A55PolicySafety.isLegacyPowerConfigBlocked(isA55, isStructuredCustomProfile)) {
+                Log.w("Scene-A55", "Blocked unvalidated legacy profile source: $source")
+                Scene.toast("A55 已停用未驗證的舊版效能腳本；請使用結構化 CPU/GPU 設定。", android.widget.Toast.LENGTH_SHORT)
+                return this
+            }
             when (source) {
                 SOURCE_SCENE_CUSTOM -> {
                     val cpuConfigStorage = CpuConfigStorage(Scene.context)
