@@ -3,18 +3,18 @@
 **Branch:** `feature/scene5-selective-backport`  
 **Target model:** Samsung SM-A5560  
 **Expected platform:** Exynos 1480 / Xclipse 530  
-**Status:** Read-only diagnostics and guarded manual Xclipse GPU controls implemented; live-device validation remains pending.
+**Status:** A55 official Scene four-mode CPU/GPU adapter and live diagnostics are implemented; device-specific write/read-back/rollback and thermal validation remain required.
 
 ## Implemented
 
-- Added `A55HardwareBackend` behind a separate hardware package; no existing Scene4 tuning entry points are renamed or replaced.
+- Added `A55HardwareBackend` behind a separate hardware package and connected the original Scene mode dispatcher to the A55 CPU/GPU adapter.
 - The profile gate checks Samsung manufacturer + exact model `SM-A5560`. It does not claim that the SoC or GPU is proven solely from the model string.
 - CPU cpufreq policy folders are enumerated dynamically. No assumptions are made about policy0/policy4 cluster assignment.
 - GPU paths from the old device report are treated only as candidate paths. Existence, readability and writability are probed on each run.
 - Thermal zones are discovered dynamically and each zone's own type is returned with its temperature path.
 - Memory information and PSI are probed only when present.
 - The A55 discovery backend and diagnostic screen are strictly read-only; that backend has no API for writing sysfs/procfs nodes.
-- A separate, narrowly scoped GPU control adapter exposes only manual `gpu_min_clock`, `gpu_max_clock`, and `gpu_governor` operations as described below.
+- Official Scene modes resolve CPU and GPU targets against the live frequency/governor allowlists; every write is checked by reading the same node back.
 
 ## Current API
 
@@ -26,9 +26,9 @@ The writable field means only that the current process's access check reports wr
 
 ## Still deferred / not enabled
 
-- No A55-specific CPU frequency, CPU governor, thermal, or automatic boost write path was added by this port.
-- Legacy CPU controls retain their original Scene4 behavior; they are not represented as newly validated A55 write capabilities.
-- A55 GPU writes are limited to three manual, opt-in controls described in the GPU control section below; no startup/profile replay is enabled.
+- No CPU voltage, thermal-disable, charge-current, or unsupported vendor tunable writes are enabled.
+- Unverified cpuset masks and CPU hotplug are deliberately excluded from the official A55 mode path.
+- The former independent 2.5-second adaptive writer is restore-only; the original Scene ModeSwitcher is the single owner of CPU/GPU mode writes.
 - Do not interpret GPU utilisation as a percentage until a validated source and unit are identified.
 - Do not label an unknown thermal zone as CPU, GPU, battery, or skin.
 - Do not map CPU policy indices to efficiency/performance clusters until the runtime topology is captured.
@@ -41,7 +41,7 @@ The writable field means only that the current process's access check reports wr
 - The entry is hidden unless Android Build identity matches Samsung `SM-A5560`.
 - The screen invokes the read-only backend on a background dispatcher and shows the collected Build identity, node paths, values, and read/write access checks.
 - The report text is selectable so it can be copied for later validation.
-- The diagnostics screen itself exposes no controls or tuning actions. It explicitly reports that a writable access check is not a write test.
+- The two quick-mode buttons delegate to Scene's existing `powersave` and `fast` modes; the third selects `balance`. They do not start an independent scheduler. The screen still labels writable access checks as checks, not proof of accepted writes.
 
 
 ## CPU-load sampling
@@ -115,3 +115,15 @@ The original Scene4 GPU settings page previously recognized only Adreno and Mali
 - Adreno and Mali detection explicitly return false for this model, even if a similarly named legacy sysfs directory happens to exist.
 - This prevents the original Adreno-only power-level pickers and old vendor setters from appearing on the Xclipse device.
 - If the A55-specific GPU node set is absent, the GPU controls are treated as unavailable; the code does not fall back to a different vendor's sysfs path.
+
+
+## Official Scene mode dispatch on SM-A5560
+
+- The four original Scene mode IDs remain unchanged: `powersave`, `balance`, `performance`, and `fast`.
+- The A55 adapter maps requested values to the live CPU policy frequency tables and Xclipse `gpu_freq_table`; it does not assume that a requested legacy frequency exists.
+- CPU/GPU targets and governors are written only through the existing Scene mode dispatch path. Unverified cpuset masks and CPU online/offline changes are not part of this adapter.
+- The previous independent adaptive service is retained only as a one-shot baseline restorer for migration. Its periodic tuning loop is no longer started, and its controller apply method is disabled.
+- The mode report records the selected mode/source and the actual CPU/GPU values read back after application. A mode is not marked successful unless those read-backs match.
+- A failed CPU or GPU verification attempts to restore the pre-apply snapshot. Rollback status is reported separately.
+- Kernel governors remain responsible for dynamic scaling; Samsung thermal policy is left enabled. The `fast` profile raises the allowed ceiling to the device's live maximum, but does not force every core to remain at peak frequency.
+- The current SM-A5560 live tables must be re-read on the device; values from older captures are not treated as permanent defaults.
