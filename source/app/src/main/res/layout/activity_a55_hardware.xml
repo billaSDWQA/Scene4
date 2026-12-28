@@ -61,6 +61,14 @@
             android:text="@string/a55_hardware_refresh" />
 
         <TextView
+            android:id="@+id/a55_controller_status"
+            style="@style/textSmall"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="8dp"
+            android:text="調度狀態：尚未啟動" />
+
+        <TextView
             style="@style/textSmall"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
