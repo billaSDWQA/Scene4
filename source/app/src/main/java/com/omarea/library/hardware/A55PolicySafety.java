@@ -100,6 +100,29 @@ public final class A55PolicySafety {
         }
     }
 
+    /**
+     * Validate a requested CPU frequency window against the current live
+     * window. Empty values mean "leave this bound unchanged".
+     */
+    public static boolean isValidFrequencyWindow(long currentMin, long currentMax,
+                                                 String requestedMin, String requestedMax) {
+        boolean hasMin = requestedMin != null && requestedMin.length() > 0;
+        boolean hasMax = requestedMax != null && requestedMax.length() > 0;
+        if (!hasMin && !hasMax) return true;
+        if (currentMin <= 0L || currentMax <= 0L || currentMin > currentMax) return false;
+        if ((hasMin && !isValidFrequency(requestedMin)) ||
+                (hasMax && !isValidFrequency(requestedMax))) return false;
+        long targetMin = currentMin;
+        long targetMax = currentMax;
+        try {
+            if (hasMin) targetMin = Long.parseLong(requestedMin);
+            if (hasMax) targetMax = Long.parseLong(requestedMax);
+        } catch (NumberFormatException invalidNumber) {
+            return false;
+        }
+        return targetMin <= targetMax;
+    }
+
     public static boolean isValidGovernor(String value) {
         return value != null && value.matches("[A-Za-z0-9_-]{1,40}");
     }
