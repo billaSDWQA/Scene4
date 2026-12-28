@@ -91,17 +91,17 @@ public class SceneConfigStore extends SQLiteOpenHelper {
             SQLiteDatabase sqLiteDatabase = this.getReadableDatabase();
             Cursor cursor = sqLiteDatabase.rawQuery("select * from scene_config3 where id = ?", new String[]{app});
             if (cursor.moveToNext()) {
-                sceneConfigInfo.aloneLight = cursor.getInt(cursor.getColumnIndex("alone_light")) == 1;
-                sceneConfigInfo.aloneLightValue = cursor.getInt(cursor.getColumnIndex("light"));
-                sceneConfigInfo.disNotice = cursor.getInt(cursor.getColumnIndex("dis_notice")) == 1;
-                sceneConfigInfo.disButton = cursor.getInt(cursor.getColumnIndex("dis_button")) == 1;
-                sceneConfigInfo.gpsOn = cursor.getInt(cursor.getColumnIndex("gps_on")) == 1;
-                sceneConfigInfo.freeze = cursor.getInt(cursor.getColumnIndex("freeze")) == 1;
-                sceneConfigInfo.screenOrientation = cursor.getInt(cursor.getColumnIndex("screen_orientation"));
-                sceneConfigInfo.fgCGroupMem = cursor.getString(cursor.getColumnIndex("fg_cgroup_mem"));
-                sceneConfigInfo.bgCGroupMem = cursor.getString(cursor.getColumnIndex("bg_cgroup_mem"));
-                sceneConfigInfo.dynamicBoostMem = cursor.getInt(cursor.getColumnIndex("dynamic_boost_mem")) == 1;
-                sceneConfigInfo.showMonitor = cursor.getInt(cursor.getColumnIndex("show_monitor")) == 1;
+                sceneConfigInfo.aloneLight = cursor.getInt(cursor.getColumnIndexOrThrow("alone_light")) == 1;
+                sceneConfigInfo.aloneLightValue = cursor.getInt(cursor.getColumnIndexOrThrow("light"));
+                sceneConfigInfo.disNotice = cursor.getInt(cursor.getColumnIndexOrThrow("dis_notice")) == 1;
+                sceneConfigInfo.disButton = cursor.getInt(cursor.getColumnIndexOrThrow("dis_button")) == 1;
+                sceneConfigInfo.gpsOn = cursor.getInt(cursor.getColumnIndexOrThrow("gps_on")) == 1;
+                sceneConfigInfo.freeze = cursor.getInt(cursor.getColumnIndexOrThrow("freeze")) == 1;
+                sceneConfigInfo.screenOrientation = cursor.getInt(cursor.getColumnIndexOrThrow("screen_orientation"));
+                sceneConfigInfo.fgCGroupMem = cursor.getString(cursor.getColumnIndexOrThrow("fg_cgroup_mem"));
+                sceneConfigInfo.bgCGroupMem = cursor.getString(cursor.getColumnIndexOrThrow("bg_cgroup_mem"));
+                sceneConfigInfo.dynamicBoostMem = cursor.getInt(cursor.getColumnIndexOrThrow("dynamic_boost_mem")) == 1;
+                sceneConfigInfo.showMonitor = cursor.getInt(cursor.getColumnIndexOrThrow("show_monitor")) == 1;
             }
             cursor.close();
             sqLiteDatabase.close();
