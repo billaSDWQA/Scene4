@@ -142,10 +142,21 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
                         val coreValid = core == "cpu" ||
                                 (core.matches(Regex("cpu[0-9]{1,3}")) &&
                                         (core.removePrefix("cpu").toIntOrNull() ?: 256) <= 255)
-                        if (coreValid && fields.size in 5..11 && !invalidCores.contains(core)) {
-                            val values = fields.drop(1).map { it.toLongOrNull() }
-                            if (values.all { it != null && it >= 0L }) {
-                                if (result.containsKey(core)) {
+                        if (!coreValid) {
+                            // Unknown or out-of-range core labels invalidate this sample block.
+                            invalid = true
+                        } else if (!invalidCores.contains(core)) {
+                            if (fields.size !in 5..11) {
+                                result.remove(core)
+                                invalidCores.add(core)
+                            } else {
+                                val values = fields.drop(1).map { it.toLongOrNull() }
+                                if (values.any { it == null || it < 0L }) {
+                                    // Once a core row is malformed, a later duplicate
+                                    // cannot make that same core trustworthy again.
+                                    result.remove(core)
+                                    invalidCores.add(core)
+                                } else if (result.containsKey(core)) {
                                     result.remove(core)
                                     invalidCores.add(core)
                                 } else {
