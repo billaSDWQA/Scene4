@@ -99,7 +99,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
 
     private fun hasProbeEnvelope(output: String): Boolean {
         var sawBegin = false
-        output.replace("\\r", "").lineSequence().forEach { line ->
+            output.replace("\r", "").lineSequence().forEach { line ->
             if (line == "__A55_PROBE_BEGIN__") {
                 sawBegin = true
             } else if (sawBegin && line == "__A55_PROBE_END__") {
