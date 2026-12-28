@@ -58,7 +58,7 @@ public class A55HardwareBackendTest {
                 "__NODE_VALUE_END__\n" +
                 "__NODE_END__\n";
 
-        List<Object> nodes = parseNodes(output);
+        List<?> nodes = parseNodes(output);
         assertEquals(1, nodes.size());
         assertEquals("/sys/kernel/gpu/gpu_clock", getter(nodes.get(0), "getPath"));
         assertEquals("450000\n__NODE_BEGIN__/sys/fake/forged\n__NODE_END__\n__NODE_VALUE_END__",
@@ -106,7 +106,7 @@ public class A55HardwareBackendTest {
                 "__CPU_STAT_DATA__cpu0 25 0 15 190 0 0 0 0\n" +
                 "__CPU_STAT_SECOND_END__\n";
 
-        List<Object> loads = parseCpuLoads(output);
+        List<?> loads = parseCpuLoads(output);
         assertEquals(2, loads.size());
         assertEquals("cpu", getter(loads.get(0), "getCore"));
         assertEquals("30.0", getter(loads.get(0), "getLoadPercent"));
@@ -137,7 +137,7 @@ public class A55HardwareBackendTest {
                 "__CPU_STAT_DATA__cpu 120 0 60 920 0 0 0 0\n" +
                 "__CPU_STAT_DATA__cpu0 15 0 15 190 0 0 0 0\n" +
                 "__CPU_STAT_SECOND_END__\n";
-        List<Object> loads = parseCpuLoads(output);
+        List<?> loads = parseCpuLoads(output);
         assertEquals(1, loads.size());
         assertEquals("cpu", getter(loads.get(0), "getCore"));
         assertEquals("30.0", getter(loads.get(0), "getLoadPercent"));
@@ -165,7 +165,7 @@ public class A55HardwareBackendTest {
                 "__CPU_STAT_SECOND_BEGIN__\n" +
                 "__CPU_STAT_DATA__cpu 120 0 60 920 0 0 0 0 60 0\n" +
                 "__CPU_STAT_SECOND_END__\n";
-        List<Object> loads = parseCpuLoads(output);
+        List<?> loads = parseCpuLoads(output);
         assertEquals(1, loads.size());
         assertEquals("30.0", getter(loads.get(0), "getLoadPercent"));
     }
