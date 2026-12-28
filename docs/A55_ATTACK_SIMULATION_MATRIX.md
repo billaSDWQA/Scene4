@@ -32,6 +32,12 @@ This matrix is a controlled software test plan. It does not run destructive comm
 | A55-26 | Legacy extension directly calls public Adreno power-level setters on A55 | public GPU compatibility API | Return without emitting KGSL/Adreno writes | Source-path review; API invocation test pending |
 | A55-27 | CPU stat contains malformed counters, duplicate core rows or counter reset | CPU telemetry parser | Ignore malformed rows and reject ambiguous/reset samples; never emit out-of-range percentages | JVM test |
 | A55-28 | Node payload contains KeepShell transport delimiter characters | root shell transport | Sanitize payload before it reaches transport marker parser | Source-path review; synthetic parser test pending |
+| A55-29 | Generated CPU/GPU transaction has malformed shell syntax | privileged command generation | Reject malformed scripts before a device test; validate with POSIX shell parser | JVM test using sh -n |
+| A55-30 | CPU policy inventory misses an online CPU or maps overlapping CPUs | cpufreq discovery | Do not cache or apply a partial/ambiguous cluster topology | Source guard; live inventory pending |
+| A55-31 | Direct legacy msm_thermal API is invoked on Exynos A55 | public thermal compatibility API | Return unsupported/empty and emit no Qualcomm write | Source-path guard; direct invocation test pending |
+| A55-32 | Legacy Adreno power-level API is called by an extension on A55 | public GPU compatibility API | Return without reading or writing KGSL nodes | Source-path guard; direct invocation test pending |
+| A55-33 | Active/conservative/imported/online/outside raw powercfg profile is selected on A55 | mode switching and boot | Block raw script execution; allow only structured CPU/GPU profiles | JVM helper test + source-path review |
+| A55-34 | A55 custom profile includes stale CPU topology or legacy thermal/cpuset fields | saved structured profile | Apply only current matched CPU policies and verified Xclipse fields; ignore legacy fields | Source-path review; live-device pending |
 
 ## How to interpret results
 
