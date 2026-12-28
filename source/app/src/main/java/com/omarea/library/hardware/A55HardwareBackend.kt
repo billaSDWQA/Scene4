@@ -243,7 +243,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
                     [ -r "${'$'}p" ] && printf '__NODE_READABLE__1\n'
                     [ -w "${'$'}p" ] && printf '__NODE_WRITABLE__1\n'
                     printf '__NODE_VALUE_BEGIN__\n'
-                    cat "${'$'}p" 2>/dev/null | sed 's/^/__NODE_DATA__/'
+                    cat "${'$'}p" 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
                     printf '\n__NODE_VALUE_END__\n'
                 fi
                 printf '__NODE_END__\n'
@@ -294,17 +294,17 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
                 [ -r '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_READABLE__1\n'
                 [ -w '/proc/device-tree/memory/ddr_device_type' ] && printf '__NODE_WRITABLE__1\n'
                 printf '__NODE_VALUE_BEGIN__\n'
-                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | sed 's/^/__NODE_DATA__/'
+                od -An -tx '/proc/device-tree/memory/ddr_device_type' 2>/dev/null | tr '|' '_' | sed 's/^/__NODE_DATA__/'
                 printf '__NODE_VALUE_END__\n'
             fi
             printf '__NODE_END__\n'
 
             printf '__CPU_STAT_FIRST_BEGIN__\n'
-            grep '^cpu' /proc/stat 2>/dev/null | sed 's/^/__CPU_STAT_DATA__/'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
             printf '__CPU_STAT_FIRST_END__\n'
             sleep 0.25
             printf '__CPU_STAT_SECOND_BEGIN__\n'
-            grep '^cpu' /proc/stat 2>/dev/null | sed 's/^/__CPU_STAT_DATA__/'
+            grep '^cpu' /proc/stat 2>/dev/null | tr '|' '_' | sed 's/^/__CPU_STAT_DATA__/'
             printf '__CPU_STAT_SECOND_END__\n'
 
             printf '__A55_PROBE_END__\n'
