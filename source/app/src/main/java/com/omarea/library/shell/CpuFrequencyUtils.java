@@ -93,7 +93,7 @@ public class CpuFrequencyUtils {
         File[] policies = root.listFiles(new java.io.FilenameFilter() {
             @Override
             public boolean accept(File dir, String name) {
-                return name.matches("policy[0-9]+");
+                return name.matches("policy[0-9]{1,3}");
             }
         });
         if (policies != null) {
@@ -539,14 +539,22 @@ public class CpuFrequencyUtils {
 
     public ArrayList<String[]> getClusterInfo() {
         if (isSamsungA55Device()) {
-            if (cpuClusterInfo == null) {
-                cpuClusterInfo = new ArrayList<>();
+            // An empty first probe can mean root/shell access is not ready yet.
+            // Never cache an empty topology; allow a later call to rediscover it.
+            if (cpuClusterInfo == null || cpuClusterInfo.isEmpty()) {
+                ArrayList<String[]> discovered = new ArrayList<>();
                 for (File policy : getA55PolicyDirectories()) {
-                    String related = KernelProrp.INSTANCE.getProp(policy.getAbsolutePath() + "/related_cpus").trim();
+                    String related = KernelProrp.INSTANCE.getProp(
+                            policy.getAbsolutePath() + "/related_cpus").trim();
                     String[] normalized = A55PolicySafety.parseCpuList(related);
                     if (normalized.length > 0) {
-                        cpuClusterInfo.add(normalized);
+                        discovered.add(normalized);
                     }
+                }
+                if (!discovered.isEmpty()) {
+                    cpuClusterInfo = discovered;
+                } else {
+                    return discovered;
                 }
             }
             return cpuClusterInfo;
