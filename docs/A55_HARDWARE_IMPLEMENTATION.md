@@ -80,7 +80,7 @@ The writable field means only that the current process's access check reports wr
 - Min/max frequency setters accept only entries from the live `gpu_freq_table`, check the paired bound, snapshot the current node value, verify node write access, write once, read back, and attempt to restore the snapshot if verification fails.
 - Governor setter accepts only values from `gpu_available_governor` and uses the same snapshot/read-back/rollback pattern.
 - The existing generic setters keep their public signatures and route to these A55-safe setters when the target adapter is detected. Other GPU families retain their original code path.
-- Legacy saved Adreno GPU values are **not** automatically replayed onto the A55 nodes from startup/profile scripts; A55 GPU changes are currently manual and opt-in only.
+- Legacy cached Adreno shell commands are never replayed on A55. When a user explicitly applies an A55 structured CPU profile or enables its apply-on-boot option, the stored GPU min/max/governor fields are routed through the live Xclipse allowlist, paired-bound, write-access, read-back and rollback checks.
 - A55 GPU utilization remains unavailable in the home percentage chart until the raw driver counter's unit and sampling semantics are validated.
 
 
@@ -94,8 +94,8 @@ The original Scene4 GPU settings page previously recognized only Adreno and Mali
 - Each control is enabled only when the corresponding node exists and the Root shell's `[ -w ]` access check passes. This is an access check, not proof that the kernel will accept the write.
 - A manual min/max change must be a value from the live frequency table and must stay strictly below/above the paired current bound. A governor change must be in the live allow-list.
 - Before a write, the old node value is captured. The requested value is written once, read back, and compared. A mismatch triggers an attempt to restore the captured value. No `chmod` is issued.
-- Saved Adreno/Mali GPU values are not replayed automatically onto Xclipse nodes from startup or mode-profile scripts. A55 GPU controls are manual only.
-- The generic Scene4 GPU API signatures remain available; non-A55 code paths are unchanged.
+- Raw saved Adreno/Mali shell commands are never replayed onto Xclipse. Explicitly applied structured CPU profiles may carry the existing GPU profile fields; those values are passed through the A55 Xclipse setters and live checks before any write.
+- The generic Scene4 GPU API signatures remain available; non-A55 code paths are unchanged. Direct Adreno power-level API calls are no-ops on A55.
 
 **Still unverified on hardware:** current node write permissions, SELinux acceptance, kernel-side write/read-back behavior, and thermal stability must be tested on the actual SM-A5560. Until then, keep GPU controls disabled when the access check fails and do not infer that a control is safe merely because it appears in the UI.
 
