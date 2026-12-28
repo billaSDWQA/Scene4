@@ -9,6 +9,8 @@ import com.omarea.vtools.SceneJNI;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -36,40 +38,43 @@ public class CpuFrequencyUtils {
         ArrayList<String> commands = new ArrayList<>();
         if (cpuStatus == null || cpuStatus.cpuClusterStatuses == null) return commands;
 
-        File root = new File("/sys/devices/system/cpu/cpufreq");
-        File[] policies = root.listFiles((dir, name) -> name.matches("policy[0-9]+"));
-        if (policies == null || policies.length == 0) return commands;
-        java.util.Arrays.sort(policies, (a, b) ->
-                Integer.compare(Integer.parseInt(a.getName().substring(6)),
-                        Integer.parseInt(b.getName().substring(6))));
-
-        int count = Math.min(policies.length, cpuStatus.cpuClusterStatuses.size());
+        int count = Math.min(getClusterInfo().size(), cpuStatus.cpuClusterStatuses.size());
         for (int i = 0; i < count; i++) {
             CpuClusterStatus config = cpuStatus.cpuClusterStatuses.get(i);
-            if (config == null) continue;
-            String policy = policies[i].getAbsolutePath();
+            String policy = getA55PolicyPath(i);
+            if (config == null || policy.isEmpty()) continue;
 
             if (config.governor != null && config.governor.matches("[A-Za-z0-9_-]{1,40}")) {
-                commands.add("p='" + policy + "'; v='" + config.governor + "'; " +
-                        "if [ -r \"$p/scaling_available_governors\" ] && [ -w \"$p/scaling_governor\" ]; then " +
-                        "a=$(cat \"$p/scaling_available_governors\"); case \" $a \" in *\" $v \"*) " +
-                        "printf '%s\\n' \"$v\" > \"$p/scaling_governor\" 2>/dev/null;; esac; fi");
-            }
-            if (config.min_freq != null && config.min_freq.matches("[0-9]{1,12}")) {
-                commands.add(buildA55FrequencyWrite(policy, "scaling_min_freq", config.min_freq));
+                commands.add(buildA55PolicyWrite(policy, "scaling_governor",
+                        config.governor, "scaling_available_governors"));
             }
             if (config.max_freq != null && config.max_freq.matches("[0-9]{1,12}")) {
-                commands.add(buildA55FrequencyWrite(policy, "scaling_max_freq", config.max_freq));
+                commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
+                        config.max_freq, "scaling_available_frequencies"));
+            }
+            if (config.min_freq != null && config.min_freq.matches("[0-9]{1,12}")) {
+                commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
+                        config.min_freq, "scaling_available_frequencies"));
             }
         }
         return commands;
     }
 
-    private String buildA55FrequencyWrite(String policy, String node, String value) {
-        return "p='" + policy + "'; v='" + value + "'; n='" + node + "'; " +
-                "if [ -r \"$p/scaling_available_frequencies\" ] && [ -w \"$p/$n\" ]; then " +
-                "a=$(cat \"$p/scaling_available_frequencies\"); case \" $a \" in *\" $v \"*) " +
-                "printf '%s\\n' \"$v\" > \"$p/$n\" 2>/dev/null;; esac; fi";
+    /**
+     * Every write is allow-list checked and read back. A rejected or mismatched
+     * write restores the previous value. No chmod is attempted on sysfs.
+     */
+    private String buildA55PolicyWrite(String policy, String node, String value, String allowNode) {
+        return "p='" + policy + "'; v='" + value + "'; n='" + node + "'; a='" + allowNode + "'; " +
+                "if [ -r \"$p/$a\" ] && [ -w \"$p/$n\" ]; then " +
+                "av=$(cat \"$p/$a\" 2>/dev/null); case \" $av \" in *\" $v \"*) " +
+                "old=$(cat \"$p/$n\" 2>/dev/null); " +
+                "if printf '%s\\n' \"$v\" > \"$p/$n\" 2>/dev/null; then " +
+                "actual=$(cat \"$p/$n\" 2>/dev/null); " +
+                "if [ \"$actual\" = \"$v\" ]; then echo A55_WRITE_OK; " +
+                "else printf '%s\\n' \"$old\" > \"$p/$n\" 2>/dev/null; echo A55_WRITE_ROLLED_BACK; fi; " +
+                "else echo A55_WRITE_DENIED; fi;; *) echo A55_WRITE_UNSUPPORTED;; esac; " +
+                "else echo A55_NODE_UNAVAILABLE; fi";
     }
 
     private File[] getA55PolicyDirectories() {
@@ -83,10 +88,23 @@ public class CpuFrequencyUtils {
         return policies == null ? new File[0] : policies;
     }
 
+    /**
+     * Match Scene's cluster index to the policy by related_cpus, not by assuming
+     * that policyN ordering always equals the UI cluster ordering.
+     */
     private String getA55PolicyPath(Integer cluster) {
         if (cluster == null || cluster < 0) return "";
-        File[] policies = getA55PolicyDirectories();
-        return cluster < policies.length ? policies[cluster].getAbsolutePath() : "";
+        ArrayList<String[]> clusters = getClusterInfo();
+        if (cluster >= clusters.size()) return "";
+        HashSet<String> expected = new HashSet<>(Arrays.asList(clusters.get(cluster)));
+        for (File policy : getA55PolicyDirectories()) {
+            String related = KernelProrp.INSTANCE.getProp(
+                    policy.getAbsolutePath() + "/related_cpus").trim();
+            if (related.isEmpty()) continue;
+            HashSet<String> actual = new HashSet<>(Arrays.asList(related.split("[ ]+")));
+            if (expected.equals(actual)) return policy.getAbsolutePath();
+        }
+        return "";
     }
 
     private String readA55PolicyValue(Integer cluster, String node) {
@@ -100,12 +118,13 @@ public class CpuFrequencyUtils {
         if (policy.isEmpty() || value == null) return;
         if (frequency ? !value.matches("[0-9]{1,12}") : !value.matches("[A-Za-z0-9_-]{1,40}")) return;
         String allowNode = frequency ? "scaling_available_frequencies" : "scaling_available_governors";
-        String targetNode = policy + "/" + node;
-        String command = "p='" + policy + "'; v='" + value + "'; " +
-                "if [ -r \"$p/" + allowNode + "\" ] && [ -w '" + targetNode + "' ]; then " +
-                "a=$(cat \"$p/" + allowNode + "\"); case \" $a \" in *\" $v \"*) " +
-                "printf '%s\\n' \"$v\" > '" + targetNode + "' 2>/dev/null;; esac; fi";
-        KeepShellPublic.INSTANCE.doCmdSync(command);
+        String command = buildA55PolicyWrite(policy, node, value, allowNode);
+        String result = KeepShellPublic.INSTANCE.doCmdSync(command);
+        // The shell command itself performs read-back and rollback. Keep the
+        // result available to the caller's shell/logging layer without retries.
+        if (result == null || !result.contains("A55_WRITE_OK")) {
+            android.util.Log.w("Scene4-A55", "CPU policy write not confirmed: " + node);
+        }
     }
 
     private boolean isMTK() {
