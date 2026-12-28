@@ -8,6 +8,7 @@ import com.omarea.library.shell.CpuFrequencyUtils
 import com.omarea.library.shell.GpuUtils
 import com.omarea.model.CpuClusterStatus
 import com.omarea.model.CpuStatus
+import com.omarea.scene_mode.ModeSwitcher
 
 /**
  * Translates Scene 4.7.3's original active/conservative mode profiles to the
@@ -27,7 +28,7 @@ object A55OfficialModeAdapter {
     )
 
     private fun tuning(mode: String, source: String): ModeTuning? {
-        val conservative = source == "SOURCE_SCENE_CONSERVATIVE"
+        val conservative = source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE
         return when (mode) {
             "powersave" -> ModeTuning(0, 93, 0, 38)
             "balance" -> if (conservative) ModeTuning(0, 93, 0, 53)
