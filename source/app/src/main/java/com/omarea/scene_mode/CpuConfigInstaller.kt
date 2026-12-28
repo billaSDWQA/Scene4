@@ -35,8 +35,18 @@ class CpuConfigInstaller {
 
     // 安装应用内自带的配置
     fun installOfficialConfig(context: Context, afterCmds: String = "", active: Boolean = false): Boolean {
-        // Official powercfg assets are raw vendor shell scripts, not an A55-safe profile.
-        if (DeviceBuildIdentity.current().isSamsungA5560()) return false
+        // On A55, keep Scene's official source selection and four mode IDs,
+        // but route mode application through the native policy/GPU adapter.
+        if (DeviceBuildIdentity.current().isSamsungA5560()) {
+            if (!com.omarea.library.hardware.A55OfficialModeAdapter.isSupported()) return false
+            val source = if (active) ModeSwitcher.SOURCE_SCENE_ACTIVE
+                else ModeSwitcher.SOURCE_SCENE_CONSERVATIVE
+            context.getSharedPreferences(SpfConfig.GLOBAL_SPF, Context.MODE_PRIVATE)
+                .edit().putString(SpfConfig.GLOBAL_SPF_PROFILE_SOURCE, source).apply()
+            ModeSwitcher().setCurrentPowercfg("")
+            removeCustomModes(context)
+            return true
+        }
         if (!dynamicSupport(context)) {
             return false
         }
@@ -145,7 +155,9 @@ class CpuConfigInstaller {
 
     // 检查是否支持动态响应
     fun dynamicSupport(context: Context): Boolean {
-        if (DeviceBuildIdentity.current().isSamsungA5560()) return false
+        if (DeviceBuildIdentity.current().isSamsungA5560()) {
+            return com.omarea.library.hardware.A55OfficialModeAdapter.isSupported()
+        }
         val cpuName = PlatformUtils().getCPUName()
         val names = context.assets.list(rootDir)
         if (names != null) {
