@@ -295,7 +295,6 @@ class A55PerformanceController(context: Context) {
                         ?.trim()?.toDoubleOrNull()?.let { if (it > 1000.0) it / 1000.0 else it }
                 }
             }
-            .filterNotNull()
             .toList()
         return A55ThermalPolicy.envelopeFromPassiveTrips(passiveTrips)
     }
