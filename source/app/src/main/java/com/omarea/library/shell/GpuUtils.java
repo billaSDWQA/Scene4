@@ -174,10 +174,17 @@ public class GpuUtils {
     }
 
     private static String[] splitA55List(String raw) {
-        if (raw == null || raw.trim().isEmpty() || raw.equals("error")) {
+        if (raw == null) {
             return new String[]{};
         }
-        return raw.trim().split("\\s+");
+        String cleaned = raw.trim();
+        String lower = cleaned.toLowerCase(java.util.Locale.ROOT);
+        if (cleaned.isEmpty() || "error".equals(lower) ||
+                lower.contains("permission denied") || lower.startsWith("cat:") ||
+                lower.startsWith("not found")) {
+            return new String[]{};
+        }
+        return cleaned.split("\\s+");
     }
 
     public static String[] getAvailableFreqs() {
