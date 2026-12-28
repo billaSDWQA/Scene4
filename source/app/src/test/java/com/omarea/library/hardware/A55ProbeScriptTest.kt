@@ -29,6 +29,10 @@ class A55ProbeScriptTest {
         assertTrue(script.contains("tr '|' '_'"))
         assertTrue(script.contains("printf '__NODE_DATA__'") || script.contains("sed 's/^/__NODE_DATA__/'"))
         assertTrue(script.contains("grep '^cpu' /proc/stat"))
+        assertTrue(script.contains("trip_point_*_temp"))
+        assertTrue(script.contains("cooling_device"))
+        assertTrue(script.contains("/cur_state"))
+        assertTrue(script.contains("/max_state"))
 
         assertFalse(script.contains("chmod "))
         assertFalse(script.contains("chown "))
