@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - ".github/workflows/import-scene473-source.yml"
+      - "docs/SCENE5_BACKPORT_AUDIT.md"
 
 permissions:
   contents: write
@@ -15,7 +16,7 @@ jobs:
     steps:
       - name: Clone Scene4 target repository
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
