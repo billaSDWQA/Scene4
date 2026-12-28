@@ -112,4 +112,47 @@ public class A55HardwareBackendTest {
         assertEquals("30.0", getter(loads.get(0), "getLoadPercent"));
         assertEquals("cpu0", getter(loads.get(1), "getCore"));
     }
+
+    @Test
+    public void probeEnvelopeRejectsDuplicateOrReorderedMarkers() throws Exception {
+        Object instance = backend();
+        Method method = backendMethod("hasProbeEnvelope");
+        assertFalse((Boolean) method.invoke(instance,
+                "__A55_PROBE_END__\\n__A55_PROBE_BEGIN__"));
+        assertFalse((Boolean) method.invoke(instance,
+                "__A55_PROBE_BEGIN__\\n__A55_PROBE_BEGIN__\\n__A55_PROBE_END__"));
+        assertFalse((Boolean) method.invoke(instance,
+                "__A55_PROBE_BEGIN__\\n__A55_PROBE_END__\\n__A55_PROBE_END__"));
+    }
+
+    @Test
+    public void malformedCpuRowsAreIgnoredAndCounterResetsAreRejected() throws Exception {
+        String output =
+                "__CPU_STAT_FIRST_BEGIN__\\n" +
+                "__CPU_STAT_DATA__cpu 100 0 50 850 0 0 0 0\\n" +
+                "__CPU_STAT_DATA__cpu0 20 0 10 170 0 0 0 0\\n" +
+                "__CPU_STAT_DATA__cpu1 10 bad 5 85 0 0 0 0\\n" +
+                "__CPU_STAT_FIRST_END__\\n" +
+                "__CPU_STAT_SECOND_BEGIN__\\n" +
+                "__CPU_STAT_DATA__cpu 120 0 60 920 0 0 0 0\\n" +
+                "__CPU_STAT_DATA__cpu0 15 0 15 190 0 0 0 0\\n" +
+                "__CPU_STAT_SECOND_END__\\n";
+        List<Object> loads = parseCpuLoads(output);
+        assertEquals(1, loads.size());
+        assertEquals("cpu", getter(loads.get(0), "getCore"));
+        assertEquals("30.0", getter(loads.get(0), "getLoadPercent"));
+    }
+
+    @Test
+    public void duplicateCpuRowsCannotProduceAmbiguousLoad() throws Exception {
+        String output =
+                "__CPU_STAT_FIRST_BEGIN__\\n" +
+                "__CPU_STAT_DATA__cpu0 20 0 10 170\\n" +
+                "__CPU_STAT_DATA__cpu0 21 0 10 170\\n" +
+                "__CPU_STAT_FIRST_END__\\n" +
+                "__CPU_STAT_SECOND_BEGIN__\\n" +
+                "__CPU_STAT_DATA__cpu0 25 0 15 190\\n" +
+                "__CPU_STAT_SECOND_END__\\n";
+        assertTrue(parseCpuLoads(output).isEmpty());
+    }
 }
