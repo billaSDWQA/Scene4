@@ -1,6 +1,8 @@
 package com.omarea.vtools.activities
 
 import android.os.Bundle
+import android.widget.Toast
+import com.omarea.vtools.services.A55PerformanceService
 import android.widget.Button
 import android.widget.TextView
 import com.omarea.library.hardware.A55HardwareBackend
@@ -33,6 +35,20 @@ class ActivityA55Hardware : ActivityBase() {
         reportView = findViewById(R.id.a55_hardware_report)
         refreshButton = findViewById(R.id.a55_hardware_refresh)
         refreshButton.setOnClickListener { refreshSnapshot() }
+
+        findViewById<Button>(R.id.a55_power_save).setOnClickListener {
+            A55PerformanceService.start(this, false)
+            Toast.makeText(this, "已啟動省電調度", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.a55_aggressive).setOnClickListener {
+            A55PerformanceService.start(this, true)
+            Toast.makeText(this, "已啟動激進動態調度", Toast.LENGTH_SHORT).show()
+        }
+        findViewById<Button>(R.id.a55_stop).setOnClickListener {
+            A55PerformanceService.stop(this)
+            Toast.makeText(this, "正在停止並還原原始參數", Toast.LENGTH_SHORT).show()
+        }
+
         refreshSnapshot()
     }
 
