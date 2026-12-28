@@ -1,5 +1,6 @@
 package com.omarea.library.shell;
 
+import android.os.Build;
 import com.omarea.common.shell.KeepShellPublic;
 import com.omarea.common.shell.KernelProrp;
 import com.omarea.common.shell.RootFile;
@@ -11,6 +12,7 @@ import java.util.ArrayList;
 public class GpuUtils {
     private static String GPU_LOAD_PATH = null;
     private static String GPU_FREQ_CMD = null;
+    private static boolean GPU_FREQ_IS_A55_CLOCK = false;
 
     private static String GPU_MEMORY_CMD = null;
     private static String GPU_MEMORY_CMD1 = "cat /proc/mali/memory_usage | grep \"Total\" | cut -f2 -d \"(\" | cut -f1 -d \" \"";
@@ -63,6 +65,9 @@ public class GpuUtils {
                 GPU_FREQ_CMD = "cat " + path1;
             } else if (RootFile.INSTANCE.fileExists(path2)) {
                 GPU_FREQ_CMD = "cat " + path2;
+                GPU_FREQ_IS_A55_CLOCK =
+                        "samsung".equalsIgnoreCase(Build.MANUFACTURER) &&
+                        "SM-A5560".equalsIgnoreCase(Build.MODEL);
             } else if (RootFile.INSTANCE.fileExists(path3)) {
                 // 天玑820
                 GPU_FREQ_CMD = "echo $((`cat /sys/kernel/debug/ged/hal/current_freqency | cut -f2 -d ' '` / 1000))";
@@ -78,11 +83,43 @@ public class GpuUtils {
             return "";
         } else {
             String freq = KeepShellPublic.INSTANCE.doCmdSync(GPU_FREQ_CMD);
+            if (GPU_FREQ_IS_A55_CLOCK) {
+                return formatA55GpuFrequency(freq);
+            }
             if (freq.length() > 6) {
                 return freq.substring(0, freq.length() - 6);
             }
             return freq;
         }
+    }
+
+    /**
+     * SM-A5560 exposes gpu_clock in the same base unit as gpu_freq_table.
+     * Convert only after reading the live table; do not assume kHz/Hz blindly.
+     */
+    private static String formatA55GpuFrequency(String rawFrequency) {
+        try {
+            long current = Long.parseLong(rawFrequency.trim());
+            String table = KeepShellPublic.INSTANCE.doCmdSync("cat /sys/kernel/gpu/gpu_freq_table");
+            long maxTableValue = 0L;
+            for (String value : table.trim().split("\\s+")) {
+                try {
+                    maxTableValue = Math.max(maxTableValue, Long.parseLong(value));
+                } catch (NumberFormatException ignored) {
+                }
+            }
+
+            if (maxTableValue >= 100000000L) {
+                return String.valueOf(current / 1000000L);
+            } else if (maxTableValue >= 100000L) {
+                return String.valueOf(current / 1000L);
+            } else if (maxTableValue >= 1000L) {
+                return String.valueOf(current);
+            }
+        } catch (Exception ignored) {
+        }
+        // Unknown or unreadable units are shown as unknown instead of a false MHz value.
+        return "?";
     }
 
     public static int getGpuLoad() {

@@ -55,3 +55,11 @@ The writable field means only that the current process's access check reports wr
 - Added read-only probes for `/proc/cpuinfo`, `/proc/loadavg`, CPU and I/O PSI, and optional `/sys/devices/soc0` identity files.
 - These are diagnostic observations only; absent SoC properties are reported as missing, not replaced with inferred values.
 - CPU load percentages come from the separate two-sample `/proc/stat` delta calculation. Load average and PSI remain supporting context rather than being mislabelled as CPU utilisation.
+
+
+## A55 GPU clock unit handling
+
+- Corrected only the SM-A5560 path that reads `/sys/kernel/gpu/gpu_clock`.
+- The formatter reads the live `gpu_freq_table` and selects Hz, kHz, or MHz scaling from the table's numeric range before returning a MHz value.
+- If the table is missing or its unit cannot be identified, the UI shows an unknown marker rather than silently truncating digits.
+- All other GPU families keep the original Scene4 frequency formatting path unchanged.
