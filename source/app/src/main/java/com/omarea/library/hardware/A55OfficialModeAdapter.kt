@@ -93,7 +93,13 @@ object A55OfficialModeAdapter {
         if (cpuCommands.isEmpty()) return false
         val cpuOutput = KeepShellPublic.doCmdSync(cpuCommands.joinToString("\n"))
         if (cpuOutput == "error" || !cpu.verifyA55CpuProfile(target)) {
-            Log.e("Scene4-A55", "CPU profile write/read-back failed: " + mode)
+            val rollbackCommands = cpu.buildShell(oldCpu)
+            if (rollbackCommands.isNotEmpty()) {
+                KeepShellPublic.doCmdSync(rollbackCommands.joinToString("\n"))
+            }
+            val restored = cpu.verifyA55CpuProfile(oldCpu)
+            Log.e("Scene4-A55", "CPU profile write/read-back failed: " + mode +
+                "; original CPU profile restored=" + restored)
             return false
         }
 
