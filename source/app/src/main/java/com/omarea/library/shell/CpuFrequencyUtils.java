@@ -157,6 +157,19 @@ public class CpuFrequencyUtils {
         return KernelProrp.INSTANCE.getProp(policy + "/" + node);
     }
 
+    private Integer findA55ClusterForCore(String core) {
+        if (core == null) return null;
+        String coreId = core.startsWith("cpu") ? core.substring(3) : core;
+        if (!coreId.matches("[0-9]+")) return null;
+        ArrayList<String[]> clusters = getClusterInfo();
+        for (int i = 0; i < clusters.size(); i++) {
+            for (String id : clusters.get(i)) {
+                if (coreId.equals(id)) return i;
+            }
+        }
+        return null;
+    }
+
     private void writeA55PolicyValue(Integer cluster, String node, String value, boolean frequency) {
         String policy = getA55PolicyPath(cluster);
         if (policy.isEmpty() || value == null) return;
@@ -235,6 +248,10 @@ public class CpuFrequencyUtils {
     }
 
     public String getCurrentMaxFrequency(String core) {
+        if (isSamsungA55Device()) {
+            Integer cluster = findA55ClusterForCore(core);
+            return cluster == null ? "" : readA55PolicyValue(cluster, "scaling_max_freq");
+        }
         return KernelProrp.INSTANCE.getProp(scaling_max_freq.replace("cpu0", core));
     }
 
@@ -249,6 +266,10 @@ public class CpuFrequencyUtils {
     }
 
     public String getCurrentFrequency(String cpu) {
+        if (isSamsungA55Device()) {
+            Integer cluster = findA55ClusterForCore(cpu);
+            return cluster == null ? "" : readA55PolicyValue(cluster, "scaling_cur_freq");
+        }
         return getCpuFreqValue(scaling_cur_freq.replace("cpu0", cpu));
     }
 
@@ -262,6 +283,10 @@ public class CpuFrequencyUtils {
     }
 
     public String getCurrentMinFrequency(String core) {
+        if (isSamsungA55Device()) {
+            Integer cluster = findA55ClusterForCore(core);
+            return cluster == null ? "" : readA55PolicyValue(cluster, "scaling_min_freq");
+        }
         return KernelProrp.INSTANCE.getProp(scaling_min_freq.replace("cpu0", core));
     }
 
@@ -288,6 +313,10 @@ public class CpuFrequencyUtils {
     }
 
     private String getCurrentScalingGovernor(String core) {
+        if (isSamsungA55Device()) {
+            Integer cluster = findA55ClusterForCore(core);
+            return cluster == null ? "" : readA55PolicyValue(cluster, "scaling_governor");
+        }
         return KernelProrp.INSTANCE.getProp(scaling_governor.replace("cpu0", core));
     }
 
