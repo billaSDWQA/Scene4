@@ -74,19 +74,19 @@ class ActivityA55Hardware : ActivityBase() {
         output.append("Hardware: ").append(identity.hardware).append('\n')
         output.append("Fingerprint: ").append(identity.fingerprint).append("\n\n")
 
-        output.append("CPU load (sample interval: 250 ms)\\n")
+        output.append("CPU load (sample interval: 250 ms)\n")
         if (snapshot.cpuLoads.isEmpty()) {
-            output.append("CPU load: unavailable\\n")
+            output.append("CPU load: unavailable\n")
         } else {
             snapshot.cpuLoads.forEach { load ->
                 output.append(load.core).append(": ")
                     .append(String.format(java.util.Locale.US, "%.1f%%", load.loadPercent))
-                    .append('\\n')
+                    .append('\n')
             }
         }
 
-        output.append("\\nGPU load: unavailable (no validated utilization source)\\n")
-        output.append("Read-only node discovery\\n")
+        output.append("\nGPU load: unavailable (no validated utilization source)\n")
+        output.append("Read-only node discovery\n")
         if (snapshot.nodes.isEmpty()) {
             output.append("No node results. Check the status above.\n")
         }
