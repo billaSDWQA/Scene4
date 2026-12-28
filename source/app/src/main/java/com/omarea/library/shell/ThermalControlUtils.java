@@ -8,22 +8,29 @@ import com.omarea.model.CpuStatus;
 import java.util.ArrayList;
 
 public class ThermalControlUtils {
+    private boolean isSamsungA55Device() {
+        return "samsung".equalsIgnoreCase(android.os.Build.MANUFACTURER) &&
+                "SM-A5560".equalsIgnoreCase(android.os.Build.MODEL);
+    }
     //Thermal
     private final String thermal_core_control = "/sys/module/msm_thermal/core_control/enabled";//1 0
     private final String thermal_vdd_restriction = "/sys/module/msm_thermal/vdd_restriction/enabled"; //1 0
     private final String thermal_parameters = "/sys/module/msm_thermal/parameters/enabled"; //Y N
 
     public Boolean isSupported() {
+        if (isSamsungA55Device()) return false;
         return RootFile.INSTANCE.itemExists(thermal_core_control) ||
                 RootFile.INSTANCE.itemExists(thermal_vdd_restriction) ||
                 RootFile.INSTANCE.itemExists(thermal_parameters);
     }
 
     public String getCoreControlState() {
+        if (isSamsungA55Device()) return "";
         return KernelProrp.INSTANCE.getProp(thermal_core_control).trim();
     }
 
     public void setCoreControlState(Boolean online) {
+        if (isSamsungA55Device()) return;
         String val = online ? "1" : "0";
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 " + thermal_core_control);
@@ -32,10 +39,12 @@ public class ThermalControlUtils {
     }
 
     public String getVDDRestrictionState() {
+        if (isSamsungA55Device()) return "";
         return KernelProrp.INSTANCE.getProp(thermal_vdd_restriction).trim();
     }
 
     public void setVDDRestrictionState(Boolean online) {
+        if (isSamsungA55Device()) return;
         String val = online ? "1" : "0";
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 " + thermal_vdd_restriction);
@@ -44,10 +53,12 @@ public class ThermalControlUtils {
     }
 
     public String getTheramlState() {
+        if (isSamsungA55Device()) return "";
         return KernelProrp.INSTANCE.getProp(thermal_parameters).trim();
     }
 
     public void setTheramlState(Boolean online) {
+        if (isSamsungA55Device()) return;
         String val = online ? "Y" : "N";
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 " + thermal_parameters);
@@ -57,6 +68,7 @@ public class ThermalControlUtils {
 
 
     public ArrayList<String> buildSetThermalParams(CpuStatus cpuStatus, ArrayList<String> commands) {
+        if (isSamsungA55Device() || cpuStatus == null || commands == null) return commands;
         if (!(cpuStatus.coreControl == null || cpuStatus.coreControl.isEmpty())) {
             commands.add("chmod 0664 " + thermal_core_control);
             commands.add("echo " + cpuStatus.coreControl + " > " + thermal_core_control);
