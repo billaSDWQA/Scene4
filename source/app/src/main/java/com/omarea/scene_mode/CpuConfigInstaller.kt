@@ -5,6 +5,7 @@ import com.omarea.Scene
 import com.omarea.common.shared.FileWrite
 import com.omarea.common.shell.KeepShellPublic
 import com.omarea.common.shell.RootFile
+import com.omarea.library.hardware.DeviceBuildIdentity
 import com.omarea.library.shell.PlatformUtils
 import com.omarea.store.CpuConfigStorage
 import com.omarea.store.SpfConfig
@@ -34,6 +35,8 @@ class CpuConfigInstaller {
 
     // 安装应用内自带的配置
     fun installOfficialConfig(context: Context, afterCmds: String = "", active: Boolean = false): Boolean {
+        // Official powercfg assets are raw vendor shell scripts, not an A55-safe profile.
+        if (DeviceBuildIdentity.current().isSamsungA5560()) return false
         if (!dynamicSupport(context)) {
             return false
         }
@@ -102,6 +105,8 @@ class CpuConfigInstaller {
 
     // 安装自定义配置
     fun installCustomConfig(context: Context, powercfg: String, author: String): Boolean {
+        // Imported custom powercfg is executable shell; A55 uses structured CpuStatus profiles.
+        if (DeviceBuildIdentity.current().isSamsungA5560()) return false
         try {
             FileWrite.writePrivateFile(powercfg
                     .replace(Regex("\r\n"), "\n").replace(Regex("\r\t"), "\t")
@@ -139,6 +144,7 @@ class CpuConfigInstaller {
 
     // 检查是否支持动态响应
     fun dynamicSupport(context: Context): Boolean {
+        if (DeviceBuildIdentity.current().isSamsungA5560()) return false
         val cpuName = PlatformUtils().getCPUName()
         val names = context.assets.list(rootDir)
         if (names != null) {
