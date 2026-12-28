@@ -368,7 +368,6 @@ public class GpuUtils {
         String result = KeepShellPublic.INSTANCE.doCmdSync(command);
         return result.contains("__OK__");
     }
-    }
 
     public static boolean setA55MinFreq(String value) {
         if (!isValidA55Frequency(value)) return false;
