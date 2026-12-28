@@ -163,5 +163,5 @@ Do not ask for these readings until the project reaches the hardware-node valida
 - Read-only mode performs no sysfs writes.
 - Every write is range-checked and read-back verified.
 - A failed multi-node operation rolls back earlier writes.
-- Restarting the app does not silently reapply a previous boost.
+- No boost is reapplied merely because the app starts. If the user explicitly enables apply-on-boot or applies a structured A55 profile, saved CPU/GPU values may be reapplied only after current node discovery, live allowlist/bound checks, read-back verification and rollback handling.
 - Existing Scene4 features and extension points remain unchanged.
