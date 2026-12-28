@@ -13,6 +13,17 @@ public class A55HardwareBackendTest {
         return type.getDeclaredConstructor().newInstance();
     }
 
+    private Method backendMethod(String name) throws Exception {
+        try {
+            Method method = backend().getClass().getDeclaredMethod(name, String.class);
+            method.setAccessible(true);
+            return method;
+        } catch (NoSuchMethodException missing) {
+            fail("A55HardwareBackend." + name + " is not implemented yet");
+            return null;
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private List<Object> parseNodes(String output) throws Exception {
         Object instance = backend();
@@ -56,9 +67,7 @@ public class A55HardwareBackendTest {
 
     @Test
     public void probeEnvelopeRequiresStandaloneMarkers() throws Exception {
-        Object instance = backend();
-        Method method = instance.getClass().getDeclaredMethod("hasProbeEnvelope", String.class);
-        method.setAccessible(true);
+        Method method = backendMethod("hasProbeEnvelope");
 
         assertFalse((Boolean) method.invoke(instance,
                 "__NODE_DATA____A55_PROBE_BEGIN__\\n__NODE_DATA____A55_PROBE_END__"));
