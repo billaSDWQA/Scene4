@@ -142,24 +142,24 @@ class ActivityRootModules : ActivityBase() {
         private const val MODULE_LIST_COMMAND = """
             echo '__MAGISK_MODULE_LIST_BEGIN__'
             MOD_DIR='/data/adb/modules'
-            if [ ! -d "$MOD_DIR" ]; then
+            if [ ! -d "${'$'}MOD_DIR" ]; then
                 echo '__NO_MODULE_DIR__'
                 exit 0
             fi
-            for d in "$MOD_DIR"/*; do
-                [ -d "$d" ] || continue
-                [ -f "$d/module.prop" ] || continue
+            for d in "${'$'}MOD_DIR"/*; do
+                [ -d "${'$'}d" ] || continue
+                [ -f "${'$'}d/module.prop" ] || continue
                 id="${'$'}{d##*/}"
-                printf '__MODULE__%s\n' "$id"
+                printf '__MODULE__%s\n' "${'$'}id"
                 while IFS= read -r line; do
-                    case "$line" in
+                    case "${'$'}line" in
                         name=*) printf '__NAME__%s\n' "${'$'}{line#name=}" ;;
                         version=*) printf '__VERSION__%s\n' "${'$'}{line#version=}" ;;
                         author=*) printf '__AUTHOR__%s\n' "${'$'}{line#author=}" ;;
                     esac
-                done < "$d/module.prop"
-                [ -f "$d/disable" ] && printf '__STATE__disabled\n'
-                [ -f "$d/remove" ] && printf '__STATE__remove\n'
+                done < "${'$'}d/module.prop"
+                [ -f "${'$'}d/disable" ] && printf '__STATE__disabled\n'
+                [ -f "${'$'}d/remove" ] && printf '__STATE__remove\n'
             done
             exit 0
         """
