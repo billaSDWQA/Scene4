@@ -108,19 +108,20 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
                 val oldMax = old.max_freq.toLong()
 
                 if (oldMin > currentMax) {
-                    cpuUtils.setMaxFrequency(old.max_freq, index)
-                    cpuUtils.setMinFrequency(old.min_freq, index)
+                    if (currentMax != oldMax) cpuUtils.setMaxFrequency(old.max_freq, index)
+                    if (currentMin != oldMin) cpuUtils.setMinFrequency(old.min_freq, index)
                 } else if (oldMax < currentMin) {
-                    cpuUtils.setMinFrequency(old.min_freq, index)
-                    cpuUtils.setMaxFrequency(old.max_freq, index)
+                    if (currentMin != oldMin) cpuUtils.setMinFrequency(old.min_freq, index)
+                    if (currentMax != oldMax) cpuUtils.setMaxFrequency(old.max_freq, index)
                 } else {
-                    cpuUtils.setMinFrequency(old.min_freq, index)
-                    cpuUtils.setMaxFrequency(old.max_freq, index)
+                    if (currentMin != oldMin) cpuUtils.setMinFrequency(old.min_freq, index)
+                    if (currentMax != oldMax) cpuUtils.setMaxFrequency(old.max_freq, index)
                 }
             } catch (ignored: NumberFormatException) {
                 restored = false
             }
-            if (old.governor.isNotEmpty()) {
+            if (old.governor.isNotEmpty() &&
+                    old.governor != cpuUtils.getCurrentScalingGovernor(index)) {
                 cpuUtils.setGovernor(old.governor, index)
             }
             restored = restored &&
