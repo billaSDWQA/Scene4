@@ -1,0 +1,77 @@
+package com.omarea.library.hardware;
+
+import org.junit.Test;
+
+import java.lang.reflect.Method;
+import java.util.List;
+
+import static org.junit.Assert.*;
+
+public class A55HardwareBackendTest {
+    private Object backend() throws Exception {
+        Class<?> type = Class.forName("com.omarea.library.hardware.A55HardwareBackend");
+        return type.getDeclaredConstructor().newInstance();
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> parseNodes(String output) throws Exception {
+        Object instance = backend();
+        Method method = instance.getClass().getDeclaredMethod("parseNodeReadings", String.class);
+        method.setAccessible(true);
+        return (List<Object>) method.invoke(instance, output);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> parseCpuLoads(String output) throws Exception {
+        Object instance = backend();
+        Method method = instance.getClass().getDeclaredMethod("parseCpuLoads", String.class);
+        method.setAccessible(true);
+        return (List<Object>) method.invoke(instance, output);
+    }
+
+    private String getter(Object target, String name) throws Exception {
+        return String.valueOf(target.getClass().getMethod(name).invoke(target));
+    }
+
+    @Test
+    public void nodeValueCannotForgeProbeControlMarkers() throws Exception {
+        String output =
+                "__NODE_BEGIN__/sys/kernel/gpu/gpu_clock\n" +
+                "__NODE_EXISTS__1\n" +
+                "__NODE_READABLE__1\n" +
+                "__NODE_VALUE_BEGIN__\n" +
+                "__NODE_DATA__450000\n" +
+                "__NODE_DATA____NODE_BEGIN__/sys/fake/forged\n" +
+                "__NODE_DATA____NODE_END__\n" +
+                "__NODE_DATA____NODE_VALUE_END__\n" +
+                "__NODE_VALUE_END__\n" +
+                "__NODE_END__\n";
+
+        List<Object> nodes = parseNodes(output);
+        assertEquals(1, nodes.size());
+        assertEquals("/sys/kernel/gpu/gpu_clock", getter(nodes.get(0), "getPath"));
+        assertEquals("450000\n__NODE_BEGIN__/sys/fake/forged\n__NODE_END__\n__NODE_VALUE_END__",
+                getter(nodes.get(0), "getValue"));
+    }
+
+    @Test
+    public void cpuStatPayloadCannotForgeSectionBoundaries() throws Exception {
+        String output =
+                "__CPU_STAT_FIRST_BEGIN__\n" +
+                "__CPU_STAT_DATA__cpu 100 0 50 850 0 0 0 0\n" +
+                "__CPU_STAT_DATA__cpu0 20 0 10 170 0 0 0 0\n" +
+                "__CPU_STAT_DATA____CPU_STAT_SECOND_BEGIN__\n" +
+                "__CPU_STAT_DATA__cpu1 20 0 10 170 0 0 0 0\n" +
+                "__CPU_STAT_FIRST_END__\n" +
+                "__CPU_STAT_SECOND_BEGIN__\n" +
+                "__CPU_STAT_DATA__cpu 120 0 60 920 0 0 0 0\n" +
+                "__CPU_STAT_DATA__cpu0 25 0 15 190 0 0 0 0\n" +
+                "__CPU_STAT_SECOND_END__\n";
+
+        List<Object> loads = parseCpuLoads(output);
+        assertEquals(2, loads.size());
+        assertEquals("cpu", getter(loads.get(0), "getCore"));
+        assertEquals("30.0", getter(loads.get(0), "getLoadPercent"));
+        assertEquals("cpu0", getter(loads.get(1), "getCore"));
+    }
+}
