@@ -84,10 +84,22 @@ object A55OfficialModeAdapter {
             val frequencies = cpu.getAvailableFrequencies(cluster)
             val minTarget = if (cluster == 0) plan.littleMin else plan.bigMin
             val maxTarget = if (cluster == 0) plan.littleMax else plan.bigMax
-            val min = chooseFrequency(frequencies, minTarget, true) ?: return false
-            val max = chooseFrequency(frequencies, maxTarget, false) ?: return false
-            val governor = chooseCpuGovernor(cpu.getAvailableGovernors(cluster)) ?: return false
-            if (min.toLong() > max.toLong()) return false
+            val min = chooseFrequency(frequencies, minTarget, true) ?: run {
+                lastApplyReport = "FAIL mode=$mode source=$source; CPU policy$cluster minimum target unavailable"
+                return false
+            }
+            val max = chooseFrequency(frequencies, maxTarget, false) ?: run {
+                lastApplyReport = "FAIL mode=$mode source=$source; CPU policy$cluster maximum target unavailable"
+                return false
+            }
+            val governor = chooseCpuGovernor(cpu.getAvailableGovernors(cluster)) ?: run {
+                lastApplyReport = "FAIL mode=$mode source=$source; CPU policy$cluster governor unavailable"
+                return false
+            }
+            if (min.toLong() > max.toLong()) {
+                lastApplyReport = "FAIL mode=$mode source=$source; CPU policy$cluster invalid frequency window"
+                return false
+            }
             targetCpu.cpuClusterStatuses.add(CpuClusterStatus().apply {
                 min_freq = min
                 max_freq = max
@@ -99,14 +111,20 @@ object A55OfficialModeAdapter {
                 this.governor = cpu.getCurrentScalingGovernor(cluster)
             }
             if (old.min_freq.isNullOrBlank() || old.max_freq.isNullOrBlank() ||
-                old.governor.isNullOrBlank()) return false
+                old.governor.isNullOrBlank()) {
+                lastApplyReport = "FAIL mode=$mode source=$source; CPU policy$cluster baseline read failed; no writes attempted"
+                return false
+            }
             oldCpu.cpuClusterStatuses.add(old)
         }
 
         val oldGpuMin = GpuUtils.getMinFreq().trim()
         val oldGpuMax = GpuUtils.getMaxFreq().trim()
         val oldGpuGovernor = GpuUtils.getGovernor().trim()
-        if (oldGpuMin.isEmpty() || oldGpuMax.isEmpty() || oldGpuGovernor.isEmpty()) return false
+        if (oldGpuMin.isEmpty() || oldGpuMax.isEmpty() || oldGpuGovernor.isEmpty()) {
+            lastApplyReport = "FAIL mode=$mode source=$source; GPU baseline read failed; no writes attempted"
+            return false
+        }
 
         fun rollbackCpu(): Boolean {
             val rollbackCommands = cpu.buildShell(oldCpu)
@@ -137,7 +155,8 @@ object A55OfficialModeAdapter {
         val gpuMin = chooseFrequency(gpuFreqs, 100000L, true)
         val gpuMax = chooseFrequency(gpuFreqs, gpuMaxTarget, false)
         val gpuGovernor = chooseGpuGovernor(GpuUtils.getGovernors(), mode, source)
-        if (gpuMin == null || gpuMax == null || gpuGovernor == null) {
+        if (gpuMin == null || gpuMax == null || gpuGovernor == null ||
+            (gpuMin != null && gpuMax != null && gpuMin.toLong() > gpuMax.toLong())) {
             val restored = rollbackCpu()
             lastApplyReport = "FAIL mode=$mode source=$source; GPU target preflight failed; CPU rollback=$restored"
             return false
