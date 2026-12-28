@@ -39,14 +39,6 @@ class ActivityCpuModes : ActivityBase() {
     private lateinit var globalSPF: SharedPreferences
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // The SM-A5560 uses the dedicated, verified dual-mode controller.
-        // Keep the original four-profile Scene UI unchanged for all other devices.
-        if (Build.MANUFACTURER.equals("samsung", ignoreCase = true) &&
-            Build.MODEL.equals("SM-A5560", ignoreCase = true)) {
-            startActivity(Intent(this, ActivityA55Hardware::class.java))
-            finish()
-            return
-        }
         setContentView(R.layout.activity_cpu_modes)
 
         setBackArrow()
