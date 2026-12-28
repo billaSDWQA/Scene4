@@ -4,6 +4,7 @@ import android.os.Build;
 import com.omarea.common.shell.KeepShellPublic;
 import com.omarea.common.shell.KernelProrp;
 import com.omarea.common.shell.RootFile;
+import com.omarea.library.hardware.A55PolicySafety;
 import com.omarea.model.CpuStatus;
 
 import java.io.File;
@@ -362,21 +363,17 @@ public class GpuUtils {
         if (!isA55GPU() || path == null || value == null) return false;
         if (!isA55NodeWritable(nodeName)) return false;
 
-        // Values are pre-validated against the live table or governor allow-list.
-        if (!value.matches("[A-Za-z0-9_-]{1,40}")) return false;
+        // The pure safety builder rechecks the live GPU table, opposing limit,
+        // writable node, snapshot, read-back and rollback at execution time.
+        String command = A55PolicySafety.buildGpuWriteCommand(nodeName, value);
+        if (command == null || command.isEmpty()) return false;
 
-        String command =
-                "p='" + path + "'; old=$(cat \"$p\" 2>/dev/null); " +
-                "if [ -z \"$old\" ] || [ ! -w \"$p\" ]; then echo __DENIED__; " +
-                "else case \"$old\" in *[!A-Za-z0-9_-]*) echo __SNAPSHOT_FAILED__;; " +
-                "*) printf '%s\\n' '" + value + "' > \"$p\" 2>/dev/null; " +
-                "new=$(cat \"$p\" 2>/dev/null); " +
-                "if [ \"$new\" = '" + value + "' ]; then echo __OK__; " +
-                "else printf '%s\\n' \"$old\" > \"$p\" 2>/dev/null; " +
-                "restored=$(cat \"$p\" 2>/dev/null); " +
-                "if [ \"$restored\" = \"$old\" ]; then echo __ROLLBACK_OK__; else echo __ROLLBACK_FAILED__; fi; fi;; esac; fi";
         String result = KeepShellPublic.INSTANCE.doCmdSync(command);
-        return result.contains("__OK__");
+        if (result == null || !result.contains("A55_GPU_WRITE_OK")) {
+            android.util.Log.w("Scene4-A55", "GPU write not confirmed: " + nodeName);
+            return false;
+        }
+        return true;
     }
 
     public static boolean setA55MinFreq(String value) {
