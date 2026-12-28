@@ -169,7 +169,9 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             val start = before[core] ?: return@forEach
             if (start.size != end.size || start.size < 4) return@forEach
             var totalDelta = 0L
-            for (index in start.indices) {
+            // Linux guest/guest_nice are already included in user/nice.
+            // Sum only the first eight accounting fields to avoid double counting.
+            for (index in 0 until minOf(start.size, 8)) {
                 if (end[index] < start[index]) return@forEach
                 val delta = end[index] - start[index]
                 if (delta > Long.MAX_VALUE - totalDelta) return@forEach
