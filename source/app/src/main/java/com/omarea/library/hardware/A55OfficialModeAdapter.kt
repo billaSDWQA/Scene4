@@ -73,13 +73,13 @@ object A55OfficialModeAdapter {
 
     fun apply(mode: String, source: String): Boolean {
         val plan = tuning(mode, source) ?: return false
-        if (!isSupported()) return false
-        // Stop any legacy adaptive service and restore its baseline before
-        // this single official Scene writer touches the same CPU/GPU nodes.
+        // Stop any legacy adaptive service even if a later capability check fails;
+        // otherwise its sticky writer could keep fighting the official profile.
         if (!A55PerformanceService.stopAndRestore(Scene.context.applicationContext)) {
             Log.e("Scene4-A55", "Adaptive baseline restore failed; refusing overlapping writers")
             return false
         }
+        if (!isSupported()) return false
         val cpu = CpuFrequencyUtils()
 
         val targetCpu = CpuStatus()
