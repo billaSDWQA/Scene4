@@ -79,7 +79,8 @@ class A55PerformanceService : Service() {
                 val cpuFreq = cpuUtils.clusterInfo.indices.joinToString(" / ") {
                     cpuUtils.getCurrentFrequency(it).trim().ifBlank { "?" }
                 }
-                val text = "${result.message} · CPU $load · $cpuFreq kHz · GPU ${result.gpuFrequency} · thermal $temp · ${result.memorySummary}"
+                val gpuLoad = result.gpuLoad?.let { "$it%" } ?: "N/A"
+                val text = "${result.message} · CPU $load · $cpuFreq kHz · GPU $gpuLoad @ ${result.gpuFrequency} · thermal $temp · ${result.memorySummary}"
                 val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 manager.notify(NOTIFICATION_ID, notification(text))
                 getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
