@@ -462,6 +462,10 @@ class ActivityCpuControl : ActivityBase() {
         val cluster_max_freq = view.findViewById<TextView>(R.id.cluster_max_freq)
         val cluster_governor = view.findViewById<TextView>(R.id.cluster_governor)
         val cluster_governor_params = view.findViewById<TextView>(R.id.cluster_governor_params)
+        if (a55Device) {
+            // Per-governor tunable files are not part of the verified A55 policy API.
+            cluster_governor_params.visibility = View.GONE
+        }
 
         cluster_min_freq.setOnClickListener {
             val freqs = getClusterFreqs(cluster)
