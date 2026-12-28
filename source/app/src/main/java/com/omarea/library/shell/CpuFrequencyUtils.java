@@ -583,7 +583,7 @@ public class CpuFrequencyUtils {
 
                 // A partial topology could map saved cluster indices to the wrong
                 // policy. Cache only a complete, validated policy inventory.
-                if (complete && discovered.size == policies.length) {
+                if (complete && discovered.size() == policies.length) {
                     cpuClusterInfo = discovered;
                 } else {
                     return new ArrayList<>();
