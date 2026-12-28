@@ -8,13 +8,14 @@ import android.text.TextPaint;
 import android.util.AttributeSet;
 import android.view.ViewGroup;
 import android.widget.TextView;
+import androidx.appcompat.widget.AppCompatTextView;
 
 /*
  * StrokeTextView的目标是给文字描边
  * 实现方法是两个TextView叠加,只有描边的TextView为底,实体TextView叠加在上面
  * 看上去文字就有个不同颜色的边框了
  */
-public class StrokeTextView extends TextView {
+public class StrokeTextView extends AppCompatTextView {
 
     private TextView borderText = null;///用于描边的TextView
 
