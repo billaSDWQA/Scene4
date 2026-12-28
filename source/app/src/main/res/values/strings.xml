@@ -113,7 +113,7 @@
     <string name="a55_hardware_read_failed">讀取失敗，請確認 Root Shell 狀態。</string>
     <string name="a55_hardware_scan_complete">唯讀掃描完成，共取得 %1$d 筆節點結果。</string>
     <string name="a55_hardware_refresh">重新掃描</string>
-    <string name="a55_hardware_read_only_notice">唯讀診斷：只檢查節點存在性、讀取值與目前權限；不會寫入頻率、Governor 或任何系統設定。</string>
+    <string name="a55_hardware_read_only_notice">A55 雙模式調度：省電／激進動態調頻。保留 Samsung 原生溫控；停止時還原啟動前參數。GPU 使用率未校準時不顯示虛假百分比。</string>
     <string name="root_modules_need_root">尚未取得 Root 權限，無法讀取模組。</string>
     <string name="root_modules_magisk_missing">未偵測到 Magisk，這個清單只支援 Magisk 模組。</string>
     <string name="root_modules_loading">正在讀取已安裝模組…</string>
