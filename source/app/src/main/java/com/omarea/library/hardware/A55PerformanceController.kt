@@ -287,7 +287,7 @@ class A55PerformanceController(context: Context) {
                 it.value.trim().equals("passive", ignoreCase = true) }
             .mapNotNull { tripType ->
                 val zone = tripType.path.substringBeforeLast('/')
-                val sensorType = nodes["$zone/type"]?.value?.trim()?.lowercase(Locale.US)
+                val sensorType = nodes["$zone/type"]?.value?.trim()?.toLowerCase(Locale.US)
                 if (sensorType.isNullOrBlank() || sensorType == "battery" || sensorType == "ac") {
                     null
                 } else {
@@ -321,7 +321,7 @@ class A55PerformanceController(context: Context) {
             .filter { it.path.startsWith("/sys/class/thermal/thermal_zone") && it.path.endsWith("/temp") }
             .filter { reading ->
                 val zone = reading.path.substringBeforeLast('/')
-                val type = nodes["$zone/type"]?.value?.trim()?.lowercase(Locale.US)
+                val type = nodes["$zone/type"]?.value?.trim()?.toLowerCase(Locale.US)
                 !type.isNullOrBlank() && type != "battery" && type != "ac"
             }
             .mapNotNull { it.value.trim().toDoubleOrNull() }
