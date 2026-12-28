@@ -244,6 +244,8 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
     }
 
     companion object {
+        internal fun discoveryScriptForTesting(): String = READ_ONLY_DISCOVERY_SCRIPT
+
         private val READ_ONLY_DISCOVERY_SCRIPT = """
             printf '__A55_PROBE_BEGIN__\n'
 
