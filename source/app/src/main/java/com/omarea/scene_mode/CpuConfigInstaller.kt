@@ -127,6 +127,7 @@ class CpuConfigInstaller {
 
     // 校验编码
     fun configCodeVerify() {
+        if (DeviceBuildIdentity.current().isSamsungA5560()) return
         try {
             val cmd = StringBuilder()
             cmd.append("if [[ -f ${ModeSwitcher.OUTSIDE_POWER_CFG_PATH} ]]; then \n")
@@ -159,11 +160,13 @@ class CpuConfigInstaller {
 
     // 是否已经安装外部配置文件
     fun outsideConfigInstalled(): Boolean {
+        if (DeviceBuildIdentity.current().isSamsungA5560()) return false
         return RootFile.fileNotEmpty(ModeSwitcher.OUTSIDE_POWER_CFG_PATH)
     }
 
     // 是否已经安装内部配置文件
     fun insideConfigInstalled(): Boolean {
+        if (DeviceBuildIdentity.current().isSamsungA5560()) return false
         return File(FileWrite.getPrivateFilePath(Scene.context, "powercfg.sh")).exists()
     }
 }
