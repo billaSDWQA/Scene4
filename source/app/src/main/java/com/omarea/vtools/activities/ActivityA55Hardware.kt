@@ -29,7 +29,7 @@ class ActivityA55Hardware : ActivityBase() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_a55_hardware)
         setBackArrow()
-        title = getString(R.string.menu_a55_hardware)
+        title = "A55 雙模式調度"
 
         statusView = findViewById(R.id.a55_hardware_status)
         reportView = findViewById(R.id.a55_hardware_report)
