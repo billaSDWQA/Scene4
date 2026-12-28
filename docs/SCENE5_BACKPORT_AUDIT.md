@@ -1,6 +1,6 @@
 # Scene5 Backport Audit — Scene 4.7.3 Base
 
-**Status:** Official 4.7.3 source integrity verified; selected Scene5 improvements and A55 read-only modules implemented on the feature branch.  
+**Status:** Official 4.7.3 source integrity verified; selected Scene5 improvements, Root module inventory, and A55 diagnostics/Xclipse controls are implemented on the feature branch.  
 **Base:** Official Scene 4.7.3 release tag  
 **Base commit:** `6c66b8de7d29b19ff3a16cd7bce86cb430717066`  
 **Reference branch:** `scene5`  
@@ -164,3 +164,22 @@ Validation still required: cloud Android build and runtime checks on an actual r
 - Feature commit `2f38241630a773dd0712f37f043c650535198608` built successfully in GitHub Actions run `52200354776` and uploaded artifact `18010549664`.
 - A55 read-only backend-only commit `6d3264926e498daf5e35c6b7a11bfc280c960d94` built successfully in run `52200138672`, artifact `18011273684`.
 - These runs validate their exact commit SHAs only. Newer CPU telemetry commits require their own build confirmation.
+
+
+## 16. A55 Xclipse control integration
+
+- Extended `GpuUtils.supported()` to recognize only the exact Samsung `SM-A5560` when the live `/sys/kernel/gpu/gpu_freq_table` and `gpu_governor` nodes exist.
+- The original Scene4 GPU settings UI now shows the Xclipse GPU controls using the live frequency table and governor allow-list. Each min/max/governor control is individually disabled unless its target node passes a read/write access check.
+- A55 min/max setters validate the requested value against the live frequency table and reject a min value greater than or equal to the current max, or a max value less than or equal to the current min.
+- Governor changes must match a live `gpu_available_governor` entry.
+- Every manual A55 GPU write snapshots the previous value, writes without changing node permissions, reads back, and attempts rollback if the result differs. The generic Scene4 setter signatures remain compatible; non-A55 paths retain the original implementation.
+- Legacy Adreno/Mali GPU profile replay is skipped on the A55 profile. A55 GPU changes are manual only and are not applied automatically on startup.
+- The home GPU frequency uses the live frequency table to infer Hz/kHz/MHz scaling. GPU load is shown as unavailable on SM-A5560 until the driver's raw counter unit and sampling semantics are validated.
+- The diagnostic backend remains read-only and reports raw GPU candidates separately from the settings UI.
+- No live SM-A5560 hardware write test has been performed in this session; node presence, write permissions, SELinux acceptance, and stability remain pending phone-side validation.
+
+### Latest source build status
+
+- Feature branch head at documentation update: `7f4a050b87bd71071482f3d06ab0bc790dea4895`.
+- Android Build has passed on earlier commits including `c34fd4d93f099d405f67e3c9860879389d58a879`.
+- The latest branch head must have its own successful CI run before PR #1 is merged into `main`.

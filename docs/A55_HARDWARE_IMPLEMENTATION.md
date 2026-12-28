@@ -3,7 +3,7 @@
 **Branch:** `feature/scene5-selective-backport`  
 **Target model:** Samsung SM-A5560  
 **Expected platform:** Exynos 1480 / Xclipse 530  
-**Status:** Read-only discovery scaffold; live-device validation remains pending.
+**Status:** Read-only diagnostics and guarded manual Xclipse GPU controls implemented; live-device validation remains pending.
 
 ## Implemented
 
@@ -13,7 +13,8 @@
 - GPU paths from the old device report are treated only as candidate paths. Existence, readability and writability are probed on each run.
 - Thermal zones are discovered dynamically and each zone's own type is returned with its temperature path.
 - Memory information and PSI are probed only when present.
-- All sysfs/procfs operations are read-only. The backend has no API for writing frequency, governor, thermal, or other node values.
+- The A55 discovery backend and diagnostic screen are strictly read-only; that backend has no API for writing sysfs/procfs nodes.
+- A separate, narrowly scoped GPU control adapter exposes only manual `gpu_min_clock`, `gpu_max_clock`, and `gpu_governor` operations as described below.
 
 ## Current API
 
@@ -23,9 +24,11 @@
 
 The writable field means only that the current process's access check reports writable. It is not a write test and does not guarantee that a write would be accepted by the kernel driver.
 
-## Deliberately deferred
+## Still deferred / not enabled
 
-- Do not enable node writes or automatic boosts.
+- No A55-specific CPU frequency, CPU governor, thermal, or automatic boost write path was added by this port.
+- Legacy CPU controls retain their original Scene4 behavior; they are not represented as newly validated A55 write capabilities.
+- A55 GPU writes are limited to three manual, opt-in controls described in the GPU control section below; no startup/profile replay is enabled.
 - Do not interpret GPU utilisation as a percentage until a validated source and unit are identified.
 - Do not label an unknown thermal zone as CPU, GPU, battery, or skin.
 - Do not map CPU policy indices to efficiency/performance clusters until the runtime topology is captured.
@@ -38,7 +41,7 @@ The writable field means only that the current process's access check reports wr
 - The entry is hidden unless Android Build identity matches Samsung `SM-A5560`.
 - The screen invokes the read-only backend on a background dispatcher and shows the collected Build identity, node paths, values, and read/write access checks.
 - The report text is selectable so it can be copied for later validation.
-- It explicitly reports that a writable access check is not a write test. No controls or tuning actions are exposed.
+- The diagnostics screen itself exposes no controls or tuning actions. It explicitly reports that a writable access check is not a write test.
 
 
 ## CPU-load sampling
@@ -79,3 +82,19 @@ The writable field means only that the current process's access check reports wr
 - The existing generic setters keep their public signatures and route to these A55-safe setters when the target adapter is detected. Other GPU families retain their original code path.
 - Legacy saved Adreno GPU values are **not** automatically replayed onto the A55 nodes from startup/profile scripts; A55 GPU changes are currently manual and opt-in only.
 - A55 GPU utilization remains unavailable in the home percentage chart until the raw driver counter's unit and sampling semantics are validated.
+
+
+## A55 GPU controls in the existing CPU/GPU settings page
+
+The original Scene4 GPU settings page previously recognized only Adreno and Mali. The adapter now also recognizes the exact SM-A5560 profile when the live `gpu_freq_table` and `gpu_governor` nodes are present.
+
+- Frequency choices are taken from the live `gpu_freq_table`.
+- Governor choices are taken from the live `gpu_available_governor`.
+- Current minimum, maximum, and governor values are read from `gpu_min_clock`, `gpu_max_clock`, and `gpu_governor`.
+- Each control is enabled only when the corresponding node exists and the Root shell's `[ -w ]` access check passes. This is an access check, not proof that the kernel will accept the write.
+- A manual min/max change must be a value from the live frequency table and must stay strictly below/above the paired current bound. A governor change must be in the live allow-list.
+- Before a write, the old node value is captured. The requested value is written once, read back, and compared. A mismatch triggers an attempt to restore the captured value. No `chmod` is issued.
+- Saved Adreno/Mali GPU values are not replayed automatically onto Xclipse nodes from startup or mode-profile scripts. A55 GPU controls are manual only.
+- The generic Scene4 GPU API signatures remain available; non-A55 code paths are unchanged.
+
+**Still unverified on hardware:** current node write permissions, SELinux acceptance, kernel-side write/read-back behavior, and thermal stability must be tested on the actual SM-A5560. Until then, keep GPU controls disabled when the access check fails and do not infer that a control is safe merely because it appears in the UI.
