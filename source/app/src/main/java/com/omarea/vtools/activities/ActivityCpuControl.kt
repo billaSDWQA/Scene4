@@ -39,6 +39,10 @@ class ActivityCpuControl : ActivityBase() {
     private var exynosHMP = false
     private var supportedGPU = false
     private var adrenoGPU = false
+    private var a55GPU = false
+    private var a55GpuMinWritable = false
+    private var a55GpuMaxWritable = false
+    private var a55GpuGovernorWritable = false
     private var adrenoFreqs = arrayOf("")
     private var adrenoGovernors = arrayOf("")
     private var adrenoPLevels = arrayOf("")
@@ -64,8 +68,15 @@ class ActivityCpuControl : ActivityBase() {
         val exynosCpuhotplugSupport = CpuFrequencyUtil.exynosCpuhotplugSupport()
         exynosHMP = CpuFrequencyUtil.exynosHMP()
 
+        a55GPU = GpuUtils.isA55GPU()
         supportedGPU = GpuUtils.supported()
         adrenoGPU = GpuUtils.isAdrenoGPU()
+        if (a55GPU) {
+            // Access checks only; no test write or chmod is performed here.
+            a55GpuMinWritable = GpuUtils.isA55NodeWritable("gpu_min_clock")
+            a55GpuMaxWritable = GpuUtils.isA55NodeWritable("gpu_max_clock")
+            a55GpuGovernorWritable = GpuUtils.isA55NodeWritable("gpu_governor")
+        }
         qualcommThermalSupported = thermalControlUtils.isSupported()
 
         if (supportedGPU) {
@@ -92,6 +103,11 @@ class ActivityCpuControl : ActivityBase() {
                         adreno_gpu_power.visibility = View.VISIBLE
                     } else {
                         adreno_gpu_power.visibility = View.GONE
+                    }
+                    if (a55GPU) {
+                        gpu_min_freq.isEnabled = a55GpuMinWritable
+                        gpu_max_freq.isEnabled = a55GpuMaxWritable
+                        gpu_governor.isEnabled = a55GpuGovernorWritable
                     }
                 } else {
                     gpu_params.visibility = View.GONE
@@ -229,9 +245,18 @@ class ActivityCpuControl : ActivityBase() {
                         object : PickerCallback {
                             override fun onSelected(freq: String) {
                                 if (GpuUtils.getMinFreq() != freq) {
-                                    GpuUtils.setMinFreq(freq)
-                                    status.adrenoMinFreq = freq
-                                    setText(it as TextView?, subGPUFreqStr(freq))
+                                    val applied = if (a55GPU) {
+                                        GpuUtils.setA55MinFreq(freq)
+                                    } else {
+                                        GpuUtils.setMinFreq(freq)
+                                        true
+                                    }
+                                    if (applied) {
+                                        status.adrenoMinFreq = freq
+                                        setText(it as TextView?, subGPUFreqStr(freq))
+                                    } else {
+                                        DialogHelper.alert(this@ActivityCpuControl, "GPU設定失敗", "A55 GPU最小頻率未能通過節點權限、範圍或寫後讀回驗證；原值已嘗試還原。")
+                                    }
                                 }
                             }
                         })
@@ -243,9 +268,18 @@ class ActivityCpuControl : ActivityBase() {
                         object : PickerCallback {
                             override fun onSelected(result: String) {
                                 if (GpuUtils.getMaxFreq() != result) {
-                                    GpuUtils.setMaxFreq(result)
-                                    status.adrenoMaxFreq = result
-                                    setText(it as TextView?, subGPUFreqStr(result))
+                                    val applied = if (a55GPU) {
+                                        GpuUtils.setA55MaxFreq(result)
+                                    } else {
+                                        GpuUtils.setMaxFreq(result)
+                                        true
+                                    }
+                                    if (applied) {
+                                        status.adrenoMaxFreq = result
+                                        setText(it as TextView?, subGPUFreqStr(result))
+                                    } else {
+                                        DialogHelper.alert(this@ActivityCpuControl, "GPU設定失敗", "A55 GPU最大頻率未能通過節點權限、範圍或寫後讀回驗證；原值已嘗試還原。")
+                                    }
                                 }
                             }
                         })
@@ -257,9 +291,18 @@ class ActivityCpuControl : ActivityBase() {
                         object : PickerCallback {
                             override fun onSelected(result: String) {
                                 if (GpuUtils.getGovernor() != result) {
-                                    GpuUtils.setGovernor(result)
-                                    status.adrenoGovernor = result
-                                    setText(it as TextView?, result)
+                                    val applied = if (a55GPU) {
+                                        GpuUtils.setA55Governor(result)
+                                    } else {
+                                        GpuUtils.setGovernor(result)
+                                        true
+                                    }
+                                    if (applied) {
+                                        status.adrenoGovernor = result
+                                        setText(it as TextView?, result)
+                                    } else {
+                                        DialogHelper.alert(this@ActivityCpuControl, "GPU設定失敗", "A55 GPU Governor 未能通過節點權限、允許值或寫後讀回驗證；原值已嘗試還原。")
+                                    }
                                 }
                             }
                         })
@@ -616,6 +659,10 @@ class ActivityCpuControl : ActivityBase() {
     private fun subGPUFreqStr(freq: String): String {
         if (freq.isNullOrEmpty()) {
             return ""
+        }
+        if (a55GPU) {
+            val mhz = GpuUtils.formatA55GpuFrequencyValue(freq)
+            return if (mhz == "?") "未知" else "$mhz Mhz"
         }
         return if (freq.length > 6) {
             freq.substring(0, freq.length - 6) + " Mhz"
