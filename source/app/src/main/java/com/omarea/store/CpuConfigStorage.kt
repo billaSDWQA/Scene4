@@ -6,6 +6,7 @@ import com.omarea.common.shared.ObjectStorage
 import com.omarea.common.shell.KeepShellPublic
 import com.omarea.library.shell.CpuFrequencyUtils
 import com.omarea.library.shell.GpuUtils
+import com.omarea.model.CpuClusterStatus
 import com.omarea.model.CpuStatus
 import java.io.File
 
@@ -42,15 +43,125 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
         if (!exists(name)) return false
         val status = load(name) ?: return false
 
+        // Reject unsupported GPU requests before touching CPU policies.
+        if (!validateA55GpuConfig(status)) return false
+
         val cpuUtils = CpuFrequencyUtils()
+        val previousCpu = captureA55CpuSnapshot(cpuUtils, status) ?: return false
         val commands = cpuUtils.buildShell(status)
+        var shellTransportOk = true
         if (commands.isNotEmpty()) {
             val output = KeepShellPublic.doCmdSync(commands.joinToString("\n"))
-            if (output == "error") return false
+            shellTransportOk = output != "error"
         }
-        val cpuVerified = cpuUtils.verifyA55CpuProfile(status)
-        val gpuVerified = applyA55GpuConfig(status)
-        return cpuVerified && gpuVerified
+        val cpuVerified = shellTransportOk && cpuUtils.verifyA55CpuProfile(status)
+        if (!cpuVerified) {
+            restoreA55CpuSnapshot(cpuUtils, previousCpu)
+            return false
+        }
+
+        if (!applyA55GpuConfig(status)) {
+            restoreA55CpuSnapshot(cpuUtils, previousCpu)
+            return false
+        }
+        return true
+    }
+
+    private fun captureA55CpuSnapshot(
+            cpuUtils: CpuFrequencyUtils,
+            status: CpuStatus
+    ): ArrayList<CpuClusterStatus>? {
+        val requested = status.cpuClusterStatuses ?: return null
+        if (requested.isEmpty()) return ArrayList()
+        val liveClusters = cpuUtils.getClusterInfo()
+        if (liveClusters.isEmpty() || requested.size != liveClusters.size) return null
+
+        val snapshot = ArrayList<CpuClusterStatus>()
+        for (index in requested.indices) {
+            val saved = CpuClusterStatus()
+            saved.min_freq = cpuUtils.getCurrentMinFrequency(index)
+            saved.max_freq = cpuUtils.getCurrentMaxFrequency(index)
+            saved.governor = cpuUtils.getCurrentScalingGovernor(index)
+            if (saved.min_freq.isNullOrBlank() || saved.max_freq.isNullOrBlank() ||
+                    saved.governor.isNullOrBlank()) return null
+            snapshot.add(saved)
+        }
+        return snapshot
+    }
+
+    /**
+     * Best-effort whole-profile rollback if any CPU cluster or GPU step fails.
+     * Every restoration still passes through the A55 allowlist and read-back
+     * checked setters; failure is not hidden.
+     */
+    private fun restoreA55CpuSnapshot(
+            cpuUtils: CpuFrequencyUtils,
+            snapshot: ArrayList<CpuClusterStatus>
+    ): Boolean {
+        var restored = true
+        for (index in snapshot.indices) {
+            val old = snapshot[index]
+            try {
+                val currentMin = cpuUtils.getCurrentMinFrequency(index).toLong()
+                val currentMax = cpuUtils.getCurrentMaxFrequency(index).toLong()
+                val oldMin = old.min_freq.toLong()
+                val oldMax = old.max_freq.toLong()
+
+                if (oldMin > currentMax) {
+                    cpuUtils.setMaxFrequency(old.max_freq, index)
+                    cpuUtils.setMinFrequency(old.min_freq, index)
+                } else if (oldMax < currentMin) {
+                    cpuUtils.setMinFrequency(old.min_freq, index)
+                    cpuUtils.setMaxFrequency(old.max_freq, index)
+                } else {
+                    cpuUtils.setMinFrequency(old.min_freq, index)
+                    cpuUtils.setMaxFrequency(old.max_freq, index)
+                }
+            } catch (ignored: NumberFormatException) {
+                restored = false
+            }
+            if (old.governor.isNotEmpty()) {
+                cpuUtils.setGovernor(old.governor, index)
+            }
+            restored = restored &&
+                    old.min_freq == cpuUtils.getCurrentMinFrequency(index) &&
+                    old.max_freq == cpuUtils.getCurrentMaxFrequency(index) &&
+                    old.governor == cpuUtils.getCurrentScalingGovernor(index)
+        }
+        if (!restored) {
+            android.util.Log.e("Scene4-A55", "CPU profile rollback could not be fully verified")
+        }
+        return restored
+    }
+
+    private fun validateA55GpuConfig(status: CpuStatus): Boolean {
+        val targetMin = status.adrenoMinFreq?.trim() ?: ""
+        val targetMax = status.adrenoMaxFreq?.trim() ?: ""
+        val targetGovernor = status.adrenoGovernor?.trim() ?: ""
+        if (targetMin.isEmpty() && targetMax.isEmpty() && targetGovernor.isEmpty()) return true
+        if (!GpuUtils.isA55GPU()) return false
+
+        val currentMin = GpuUtils.getMinFreq().trim()
+        val currentMax = GpuUtils.getMaxFreq().trim()
+        try {
+            val oldMin = currentMin.toLong()
+            val oldMax = currentMax.toLong()
+            val newMin = if (targetMin.isEmpty()) oldMin else targetMin.toLong()
+            val newMax = if (targetMax.isEmpty()) oldMax else targetMax.toLong()
+            if ((targetMin.isNotEmpty() && !targetMin.matches(Regex("[0-9]{1,12}"))) ||
+                    (targetMax.isNotEmpty() && !targetMax.matches(Regex("[0-9]{1,12}"))) ||
+                    newMin >= newMax) return false
+
+            val frequencies = GpuUtils.getAvailableFreqs()
+            if ((targetMin.isNotEmpty() && targetMin != currentMin && !frequencies.contains(targetMin)) ||
+                    (targetMax.isNotEmpty() && targetMax != currentMax && !frequencies.contains(targetMax))) return false
+            val governors = GpuUtils.getGovernors()
+            if (targetGovernor.isNotEmpty() && targetGovernor != GpuUtils.getGovernor() &&
+                    !governors.contains(targetGovernor)) return false
+            return true
+        } catch (ignored: NumberFormatException) {
+            return false
+        }
     }
 
     // 应用CPU配置参数
