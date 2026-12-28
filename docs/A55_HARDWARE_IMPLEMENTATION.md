@@ -48,3 +48,10 @@ The writable field means only that the current process's access check reports wr
 - The aggregate `cpu` line and each available `cpuN` line are displayed separately.
 - Online/present CPU topology files are also probed rather than assuming a fixed core count.
 - GPU load is explicitly shown as unavailable until a trustworthy Xclipse driver counter and its units are validated. GPU clock and governor candidate nodes remain separate from utilization.
+
+
+## Additional CPU / SoC diagnostics
+
+- Added read-only probes for `/proc/cpuinfo`, `/proc/loadavg`, CPU and I/O PSI, and optional `/sys/devices/soc0` identity files.
+- These are diagnostic observations only; absent SoC properties are reported as missing, not replaced with inferred values.
+- CPU load percentages come from the separate two-sample `/proc/stat` delta calculation. Load average and PSI remain supporting context rather than being mislabelled as CPU utilisation.

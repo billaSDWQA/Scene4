@@ -216,8 +216,17 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
 
             probe_node /sys/devices/system/cpu/online
             probe_node /sys/devices/system/cpu/present
+            probe_node /proc/cpuinfo
+            probe_node /proc/loadavg
             probe_node /proc/meminfo
+            probe_node /proc/pressure/cpu
             probe_node /proc/pressure/memory
+            probe_node /proc/pressure/io
+
+            # Optional SoC identity properties; missing nodes are reported, never assumed.
+            probe_node /sys/devices/soc0/machine
+            probe_node /sys/devices/soc0/family
+            probe_node /sys/devices/soc0/soc_id
 
             printf '__CPU_STAT_FIRST_BEGIN__\n'
             grep '^cpu' /proc/stat 2>/dev/null
