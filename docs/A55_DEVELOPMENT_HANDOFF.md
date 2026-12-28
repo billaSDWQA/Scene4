@@ -55,7 +55,8 @@ Keep Java helper code Java 7 compatible. Do not upgrade the legacy build stack a
 - CPU/GPU values must be checked against live tables and current min/max bounds.
 - No chmod on sysfs.
 - Every write must be read back; mismatch must attempt rollback and return a failure result.
-- A55 must not execute Qualcomm msm_performance, Adreno, legacy HMP/hotplug, or unverified cpuset/thermal paths.
+- A55 must not execute Qualcomm msm_performance, Adreno, legacy HMP/hotplug, or unverified cpuset/thermal paths. Direct Adreno and msm_thermal compatibility APIs are guarded on A55.
+- Raw official/imported/outside `powercfg.sh` profiles are blocked on A55; only structured `CpuStatus` profiles may reach the validated A55 backend. Non-A55 script routing remains intact.
 - Unknown or malformed inputs fail closed.
 - Non-A55 legacy routing and existing public Scene4 APIs must remain intact.
 - Uncalibrated GPU utilization remains unavailable, not zero.
@@ -63,10 +64,10 @@ Keep Java helper code Java 7 compatible. Do not upgrade the legacy build stack a
 ## What can be tested without the phone
 
 - Pure input parsing and normalization.
-- Shell command construction and rejection of hostile profile values.
+- Shell command construction and rejection of hostile profile values, including POSIX syntax validation with `sh -n`.
 - Exact allowlist matching.
 - CPU frequency update ordering and range logic.
-- Compatibility routing and boot cache selection by source review and host-side tests.
+- Compatibility routing and boot cache selection by source review and host-side tests. Explicitly applied A55 structured profiles use live GPU allowlists and bounds rather than replaying cached raw shell commands.
 - Gradle compilation, unit tests, native build and APK packaging in GitHub Actions.
 
 ## What still requires the actual SM-A5560
