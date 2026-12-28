@@ -358,139 +358,7 @@ public class GpuUtils {
         String command =
                 "p='" + path + "'; old=$(cat \"$p\" 2>/dev/null); " +
                 "if [ -z \"$old\" ] || [ ! -w \"$p\" ]; then echo __DENIED__; " +
-                "elif ! printf '%s' \"$old\" | grep -Eq '^[A-Za-z0-9_-]{1,40}
-        String result = KeepShellPublic.INSTANCE.doCmdSync(command);
-        return result.contains("__OK__");
-    }
-
-    public static boolean setA55MinFreq(String value) {
-        if (!isValidA55Frequency(value)) return false;
-        try {
-            long requested = Long.parseLong(value);
-            long currentMax = Long.parseLong(getMaxFreq().trim());
-            if (requested >= currentMax) return false;
-        } catch (Exception ex) {
-            return false;
-        }
-        return writeA55NodeVerified("gpu_min_clock", value);
-    }
-
-    public static boolean setA55MaxFreq(String value) {
-        if (!isValidA55Frequency(value)) return false;
-        try {
-            long requested = Long.parseLong(value);
-            long currentMin = Long.parseLong(getMinFreq().trim());
-            if (requested <= currentMin) return false;
-        } catch (Exception ex) {
-            return false;
-        }
-        return writeA55NodeVerified("gpu_max_clock", value);
-    }
-
-    public static boolean setA55Governor(String value) {
-        if (value == null || !value.matches("[A-Za-z0-9_-]{1,40}")) return false;
-        boolean allowed = false;
-        for (String governor : getGovernors()) {
-            if (value.equals(governor)) {
-                allowed = true;
-                break;
-            }
-        }
-        if (!allowed) return false;
-        return writeA55NodeVerified("gpu_governor", value);
-    }
-
-    // #region Adreno GPU Power Level
-    public static String getAdrenoGPUMinPowerLevel() {
-        return KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/min_pwrlevel");
-    }
-
-    public static void setAdrenoGPUMinPowerLevel(String value) {
-        ArrayList<String> commands = new ArrayList<>();
-        commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/min_pwrlevel;");
-        commands.add("echo " + value + " > /sys/class/kgsl/kgsl-3d0/min_pwrlevel;");
-        KeepShellPublic.INSTANCE.doCmdSync(commands);
-    }
-
-    public static String getAdrenoGPUMaxPowerLevel() {
-        return KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/max_pwrlevel");
-    }
-
-    public static void setAdrenoGPUMaxPowerLevel(String value) {
-        ArrayList<String> commands = new ArrayList<>();
-        commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/max_pwrlevel;");
-        commands.add("echo " + value + " > /sys/class/kgsl/kgsl-3d0/max_pwrlevel;");
-        KeepShellPublic.INSTANCE.doCmdSync(commands);
-    }
-
-    public static String getAdrenoGPUDefaultPowerLevel() {
-        return KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/default_pwrlevel");
-    }
-
-    public static void setAdrenoGPUDefaultPowerLevel(String value) {
-        ArrayList<String> commands = new ArrayList<>();
-        commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/default_pwrlevel;");
-        commands.add("echo " + value + " > /sys/class/kgsl/kgsl-3d0/default_pwrlevel;");
-        KeepShellPublic.INSTANCE.doCmdSync(commands);
-    }
-
-    public static String[] getAdrenoGPUPowerLevels() {
-        String leves = KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/num_pwrlevels");
-        try {
-            int max = Integer.parseInt(leves);
-            ArrayList<String> arr = new ArrayList<>();
-            for (int i = 0; i < max; i++) {
-                arr.add("" + i);
-            }
-            return arr.toArray(new String[0]);
-        } catch (Exception ignored) {
-        }
-        return new String[]{};
-    }
-    // #endregion Adreno GPU Power Level
-
-    public static ArrayList<String> buildSetAdrenoGPUParams(CpuStatus cpuState) {
-        ArrayList<String> commands = new ArrayList<>();
-        if (isSamsungA55Model()) {
-            // Do not replay legacy Adreno/Mali profile values to Exynos sysfs paths.
-            // SM-A5560 GPU tuning is exposed only through the validated manual setters.
-            return commands;
-        }
-        // governor
-        if (!cpuState.adrenoGovernor.equals("")) {
-            commands.add("chmod 0664 " + getGpuParamsDir() + "/governor;");
-            commands.add("echo " + cpuState.adrenoGovernor + " > " + getGpuParamsDir() + "/governor;");
-        }
-        // min feq
-        if (!cpuState.adrenoMinFreq.equals("")) {
-            commands.add("chmod 0664 " + getGpuParamsDir() + "/min_freq;");
-            commands.add("echo " + cpuState.adrenoMinFreq + " > " + getGpuParamsDir() + "/min_freq;");
-        }
-        // max freq
-        if (!cpuState.adrenoMaxFreq.equals("")) {
-            commands.add("chmod 0664 " + getGpuParamsDir() + "/max_freq;");
-            commands.add("echo " + cpuState.adrenoMaxFreq + " > " + getGpuParamsDir() + "/max_freq;");
-        }
-
-        // min power level
-        if (!cpuState.adrenoMinPL.equals("")) {
-            commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/min_pwrlevel;");
-            commands.add("echo " + cpuState.adrenoMinPL + " > /sys/class/kgsl/kgsl-3d0/min_pwrlevel;");
-        }
-        // max power level
-        if (!cpuState.adrenoMaxPL.equals("")) {
-            commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/max_pwrlevel;");
-            commands.add("echo " + cpuState.adrenoMaxPL + " > /sys/class/kgsl/kgsl-3d0/max_pwrlevel;");
-        }
-        // default power level
-        if (!cpuState.adrenoDefaultPL.equals("")) {
-            commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/default_pwrlevel;");
-            commands.add("echo " + cpuState.adrenoDefaultPL + " > /sys/class/kgsl/kgsl-3d0/default_pwrlevel;");
-        }
-        return commands;
-    }
-}
-; then echo __SNAPSHOT_FAILED__; " +
+                "elif ! printf '%s' \"$old\" | grep -Eq '^[A-Za-z0-9_-]{1,40}$'; then echo __SNAPSHOT_FAILED__; " +
                 "else printf '%s\\n' '" + value + "' > \"$p\" 2>/dev/null; " +
                 "new=$(cat \"$p\" 2>/dev/null); " +
                 "if [ \"$new\" = '" + value + "' ]; then echo __OK__; " +
@@ -499,6 +367,7 @@ public class GpuUtils {
                 "if [ \"$restored\" = \"$old\" ]; then echo __ROLLBACK_OK__; else echo __ROLLBACK_FAILED__; fi; fi; fi";
         String result = KeepShellPublic.INSTANCE.doCmdSync(command);
         return result.contains("__OK__");
+    }
     }
 
     public static boolean setA55MinFreq(String value) {
