@@ -183,3 +183,13 @@ Validation still required: cloud Android build and runtime checks on an actual r
 - Feature branch head at documentation update: `7f4a050b87bd71071482f3d06ab0bc790dea4895`.
 - Android Build has passed on earlier commits including `c34fd4d93f099d405f67e3c9860879389d58a879`.
 - The latest branch head must have its own successful CI run before PR #1 is merged into `main`.
+
+
+## 18. Final merge and current build verification
+
+- Pull request #1 was merged into `main`; merge commit: `5da7e708643d6cdb095bb01cfc99a0f317022f65`.
+- Merged feature head: `0298ef2e6dfe3fbda855259747c46e2c7f9d7b96`.
+- Latest source commit was built by GitHub Actions run #64 (`52203437556`): all setup, `:app:assembleDebug`, and APK artifact upload steps completed successfully.
+- Artifact `Scene4-A55-debug` contains `app-debug.apk` (8,145,762 bytes); locally downloaded APK SHA-256: `f4826827e63c4c093f3c10d82c08bb340af0ab13387d231eb2dfb08735549743`.
+- The APK is a debug build. This CI result verifies compilation and packaging only; it does not verify installation, Root authorization, live sysfs writes, SELinux acceptance, rollback, or thermal stability on an SM-A5560.
+- Earlier statements in this audit that PR #1 was not yet merged or that the latest commit still needed a build are historical and superseded by this section.
