@@ -569,14 +569,25 @@ public class CpuFrequencyUtils {
                     if (!complete) break;
                     discovered.add(normalized);
                 }
+                // Require every online CPU to belong to exactly one discovered
+                // policy. Otherwise saved cluster indices remain ambiguous.
+                if (complete && discovered.size == policies.length) {
+                    String onlineRaw = KernelProrp.INSTANCE.getProp(
+                            "/sys/devices/system/cpu/online").trim();
+                    String[] onlineCpus = A55PolicySafety.parseCpuList(onlineRaw);
+                    if (onlineCpus.length == 0 ||
+                            !seenCpus.containsAll(Arrays.asList(onlineCpus))) {
+                        complete = false;
+                    }
+                }
+
                 // A partial topology could map saved cluster indices to the wrong
                 // policy. Cache only a complete, validated policy inventory.
-                if (complete && discovered.size() == policies.length) {
+                if (complete && discovered.size == policies.length) {
                     cpuClusterInfo = discovered;
                 } else {
                     return new ArrayList<>();
                 }
-            }
             return cpuClusterInfo;
         }
         if (cpuClusterInfo != null) {
