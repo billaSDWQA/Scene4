@@ -107,3 +107,11 @@ The original Scene4 GPU settings page previously recognized only Adreno and Mali
 - GitHub Actions run #64 (`52203437556`) completed successfully, including `:app:assembleDebug` and artifact upload.
 - APK artifact: `Scene4-A55-debug/app-debug.apk`, 8,145,762 bytes; SHA-256: `f4826827e63c4c093f3c10d82c08bb340af0ab13387d231eb2dfb08735549743`.
 - Runtime validation is still pending: obtain a fresh read-only SM-A5560 node/permission capture before enabling any A55 hardware write. Do not treat historical node values as defaults.
+
+
+## GPU-family isolation hardening
+
+- On exact model `SM-A5560`, `GpuUtils.supported()` now returns only the Xclipse adapter result.
+- Adreno and Mali detection explicitly return false for this model, even if a similarly named legacy sysfs directory happens to exist.
+- This prevents the original Adreno-only power-level pickers and old vendor setters from appearing on the Xclipse device.
+- If the A55-specific GPU node set is absent, the GPU controls are treated as unavailable; the code does not fall back to a different vendor's sysfs path.
