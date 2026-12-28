@@ -32,10 +32,17 @@ class ActivityA55Hardware : ActivityBase() {
             val prefs = getSharedPreferences(A55PerformanceService.PREFS, MODE_PRIVATE)
             val mode = prefs.getString(A55PerformanceService.KEY_MODE, null)
             val status = prefs.getString(A55PerformanceService.KEY_STATUS, null)
-            controllerStatus.text = when (mode) {
-                A55PerformanceService.MODE_AGGRESSIVE -> "模式：激進\n" + (status ?: "等待控制器回報")
-                A55PerformanceService.MODE_POWER_SAVE -> "模式：省電\n" + (status ?: "等待控制器回報")
-                else -> "調度狀態：尚未啟動"
+            val modeLabel = when (mode) {
+                A55PerformanceService.MODE_POWER_SAVE -> "省電"
+                A55PerformanceService.MODE_BALANCED -> "均衡"
+                A55PerformanceService.MODE_PERFORMANCE -> "性能"
+                A55PerformanceService.MODE_AGGRESSIVE -> "激進"
+                else -> null
+            }
+            controllerStatus.text = if (modeLabel != null) {
+                "模式：$modeLabel\n" + (status ?: "等待控制器回報")
+            } else {
+                "調度狀態：尚未啟動"
             }
             statusHandler.postDelayed(this, 2500L)
         }
