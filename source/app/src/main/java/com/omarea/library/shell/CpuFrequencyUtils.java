@@ -64,21 +64,85 @@ public class CpuFrequencyUtils {
             policyPaths.add(policy);
         }
 
+        // Preflight every requested value for every policy before emitting
+        // any command. A malformed or unsupported saved profile must not
+        // silently apply only the subset that happened to validate.
         for (int i = 0; i < count; i++) {
             CpuClusterStatus config = cpuStatus.cpuClusterStatuses.get(i);
             String policy = policyPaths.get(i);
-            if (A55PolicySafety.isValidGovernor(config.governor)) {
-                addA55PolicyCommand(commands, policy, "scaling_governor",
-                        config.governor, "scaling_available_governors");
+            String governor = config.governor == null ? "" : config.governor.trim();
+            if (!governor.isEmpty()) {
+                String available = KernelProrp.INSTANCE.getProp(
+                        policy + "/scaling_available_governors").trim();
+                if (!A55PolicySafety.isValidGovernor(governor) ||
+                        !A55PolicySafety.isAllowedValue(governor, available)) {
+                    android.util.Log.w("Scene4-A55",
+                            "CPU profile skipped: requested governor is invalid or unsupported");
+                    return new ArrayList<>();
+                }
             }
 
-            String currentMin = KernelProrp.INSTANCE.getProp(policy + "/scaling_min_freq").trim();
-            String currentMax = KernelProrp.INSTANCE.getProp(policy + "/scaling_max_freq").trim();
+            String requestedMin = config.min_freq == null ? "" : config.min_freq.trim();
+            String requestedMax = config.max_freq == null ? "" : config.max_freq.trim();
+            String currentMin = KernelProrp.INSTANCE.getProp(
+                    policy + "/scaling_min_freq").trim();
+            String currentMax = KernelProrp.INSTANCE.getProp(
+                    policy + "/scaling_max_freq").trim();
+            long oldMin;
+            long oldMax;
             try {
-                long oldMin = Long.parseLong(currentMin);
-                long oldMax = Long.parseLong(currentMax);
+                oldMin = Long.parseLong(currentMin);
+                oldMax = Long.parseLong(currentMax);
+            } catch (NumberFormatException invalidLiveBounds) {
+                if (!requestedMin.isEmpty() || !requestedMax.isEmpty()) {
+                    android.util.Log.w("Scene4-A55",
+                            "CPU profile skipped: live frequency bounds are unavailable");
+                    return new ArrayList<>();
+                }
+                continue;
+            }
+
+            if (!A55PolicySafety.isValidFrequencyWindow(
+                    oldMin, oldMax, requestedMin, requestedMax)) {
+                android.util.Log.w("Scene4-A55",
+                        "CPU profile skipped: requested frequency window is invalid");
+                return new ArrayList<>();
+            }
+            if (!requestedMin.isEmpty() || !requestedMax.isEmpty()) {
+                String available = KernelProrp.INSTANCE.getProp(
+                        policy + "/scaling_available_frequencies").trim();
+                if ((!requestedMin.isEmpty() &&
+                        !A55PolicySafety.isAllowedValue(requestedMin, available)) ||
+                        (!requestedMax.isEmpty() &&
+                        !A55PolicySafety.isAllowedValue(requestedMax, available))) {
+                    android.util.Log.w("Scene4-A55",
+                            "CPU profile skipped: requested frequency is not in the live allowlist");
+                    return new ArrayList<>();
+                }
+            }
+        }
+
+        // All profile values passed preflight. Generate only validated writes;
+        // each command still rechecks node state, allowlist and bounds at use.
+        for (int i = 0; i < count; i++) {
+            CpuClusterStatus config = cpuStatus.cpuClusterStatuses.get(i);
+            String policy = policyPaths.get(i);
+            String governor = config.governor == null ? "" : config.governor.trim();
+            if (!governor.isEmpty()) {
+                addA55PolicyCommand(commands, policy, "scaling_governor",
+                        governor, "scaling_available_governors");
+            }
+
+            String currentMin = KernelProrp.INSTANCE.getProp(
+                    policy + "/scaling_min_freq").trim();
+            String currentMax = KernelProrp.INSTANCE.getProp(
+                    policy + "/scaling_max_freq").trim();
+            try {
+                String requestedMin = config.min_freq == null ? "" : config.min_freq.trim();
+                String requestedMax = config.max_freq == null ? "" : config.max_freq.trim();
                 String[] plan = A55PolicySafety.planFrequencyWrites(
-                        oldMin, oldMax, config.min_freq, config.max_freq);
+                        Long.parseLong(currentMin), Long.parseLong(currentMax),
+                        requestedMin, requestedMax);
                 for (String operation : plan) {
                     int separator = operation.indexOf('=');
                     if (separator <= 0 || separator == operation.length() - 1) continue;
@@ -88,7 +152,7 @@ public class CpuFrequencyUtils {
                             "scaling_available_frequencies");
                 }
             } catch (NumberFormatException ignored) {
-                // Missing/invalid live bounds mean no CPU frequency write is safe.
+                // Preflight already rejected this case when a write was requested.
             }
         }
         return commands;
