@@ -30,3 +30,12 @@ The writable field means only that the current process's access check reports wr
 - Do not label an unknown thermal zone as CPU, GPU, battery, or skin.
 - Do not map CPU policy indices to efficiency/performance clusters until the runtime topology is captured.
 - Before the A55 hardware profile is finalized, request a fresh read-only device capture from the user. Historical values in the draft are not defaults.
+
+
+## Runtime diagnostics screen
+
+- Added an A55-only navigation entry and `ActivityA55Hardware`.
+- The entry is hidden unless Android Build identity matches Samsung `SM-A5560`.
+- The screen invokes the read-only backend on a background dispatcher and shows the collected Build identity, node paths, values, and read/write access checks.
+- The report text is selectable so it can be copied for later validation.
+- It explicitly reports that a writable access check is not a write test. No controls or tuning actions are exposed.

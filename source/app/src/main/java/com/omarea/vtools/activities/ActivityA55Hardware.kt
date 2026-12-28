@@ -1,0 +1,101 @@
+package com.omarea.vtools.activities
+
+import android.os.Bundle
+import android.widget.Button
+import android.widget.TextView
+import com.omarea.library.hardware.A55HardwareBackend
+import com.omarea.library.hardware.A55HardwareSnapshot
+import com.omarea.library.hardware.HardwareProbeStatus
+import com.omarea.vtools.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * A55-only, read-only hardware diagnostics screen.
+ * It never writes to sysfs/procfs nodes.
+ */
+class ActivityA55Hardware : ActivityBase() {
+    private lateinit var statusView: TextView
+    private lateinit var reportView: TextView
+    private lateinit var refreshButton: Button
+    private val backend = A55HardwareBackend()
+    @Volatile private var loading = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_a55_hardware)
+        setBackArrow()
+        title = getString(R.string.menu_a55_hardware)
+
+        statusView = findViewById(R.id.a55_hardware_status)
+        reportView = findViewById(R.id.a55_hardware_report)
+        refreshButton = findViewById(R.id.a55_hardware_refresh)
+        refreshButton.setOnClickListener { refreshSnapshot() }
+        refreshSnapshot()
+    }
+
+    private fun refreshSnapshot() {
+        if (loading) return
+        loading = true
+        refreshButton.isEnabled = false
+        statusView.text = getString(R.string.a55_hardware_scanning)
+        reportView.text = ""
+
+        GlobalScope.launch(Dispatchers.IO) {
+            val snapshot = backend.discover()
+            val report = formatSnapshot(snapshot)
+            withContext(Dispatchers.Main) {
+                if (isFinishing || isDestroyed) return@withContext
+                loading = false
+                refreshButton.isEnabled = true
+                statusView.text = when (snapshot.status) {
+                    HardwareProbeStatus.TARGET_MODEL_MATCH -> getString(R.string.a55_hardware_model_match)
+                    HardwareProbeStatus.OTHER_DEVICE -> getString(R.string.a55_hardware_other_device)
+                    HardwareProbeStatus.ROOT_NOT_AVAILABLE -> getString(R.string.a55_hardware_root_required)
+                    HardwareProbeStatus.READ_FAILED -> getString(R.string.a55_hardware_read_failed)
+                    HardwareProbeStatus.SUCCESS -> getString(R.string.a55_hardware_scan_complete, snapshot.nodes.size)
+                }
+                reportView.text = report
+            }
+        }
+    }
+
+    private fun formatSnapshot(snapshot: A55HardwareSnapshot): String {
+        val output = StringBuilder()
+        val identity = snapshot.identity
+        output.append("Device identity\n")
+        output.append("Manufacturer: ").append(identity.manufacturer).append('\n')
+        output.append("Model: ").append(identity.model).append('\n')
+        output.append("Product: ").append(identity.product).append('\n')
+        output.append("Device: ").append(identity.device).append('\n')
+        output.append("Board: ").append(identity.board).append('\n')
+        output.append("Hardware: ").append(identity.hardware).append('\n')
+        output.append("Fingerprint: ").append(identity.fingerprint).append("\n\n")
+
+        output.append("Read-only node discovery\n")
+        if (snapshot.nodes.isEmpty()) {
+            output.append("No node results. Check the status above.\n")
+        }
+        snapshot.nodes.forEach { node ->
+            output.append("\n").append(node.path).append('\n')
+            if (!node.exists) {
+                output.append("State: missing\n")
+            } else {
+                output.append("Readable: ").append(node.readable).append('\n')
+                output.append("Writable access check: ").append(node.writable)
+                    .append(" (no write attempted)\n")
+                if (node.value.isNotBlank()) {
+                    val value = if (node.value.length > 1600) {
+                        node.value.substring(0, 1600) + "\n...[truncated]"
+                    } else {
+                        node.value
+                    }
+                    output.append("Value:\n").append(value).append('\n')
+                }
+            }
+        }
+        return output.toString()
+    }
+}

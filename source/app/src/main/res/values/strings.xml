@@ -105,6 +105,15 @@
     <string name="menu_fps_chart">帧率记录</string>
     <string name="menu_app_magisk">Magisk助手</string>
     <string name="menu_root_modules">已安裝模組</string>
+    <string name="menu_a55_hardware">A55 硬體診斷</string>
+    <string name="a55_hardware_scanning">正在唯讀掃描 A55 硬體節點…</string>
+    <string name="a55_hardware_model_match">已辨識 SM-A5560；SoC／GPU 識別仍需實機資訊交叉確認。</string>
+    <string name="a55_hardware_other_device">目前裝置不是目標 SM-A5560。</string>
+    <string name="a55_hardware_root_required">需要先完成 Root 授權才能掃描節點。</string>
+    <string name="a55_hardware_read_failed">讀取失敗，請確認 Root Shell 狀態。</string>
+    <string name="a55_hardware_scan_complete">唯讀掃描完成，共取得 %1$d 筆節點結果。</string>
+    <string name="a55_hardware_refresh">重新掃描</string>
+    <string name="a55_hardware_read_only_notice">唯讀診斷：只檢查節點存在性、讀取值與目前權限；不會寫入頻率、Governor 或任何系統設定。</string>
     <string name="root_modules_need_root">尚未取得 Root 權限，無法讀取模組。</string>
     <string name="root_modules_magisk_missing">未偵測到 Magisk，這個清單只支援 Magisk 模組。</string>
     <string name="root_modules_loading">正在讀取已安裝模組…</string>

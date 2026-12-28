@@ -230,6 +230,12 @@
                 android:tag="root"
                 app:drawable="@drawable/ic_menu_magisk"
                 app:text="@string/menu_root_modules" />
+
+            <com.omarea.ui.NavItem
+                android:id="@+id/nav_a55_hardware"
+                style="@style/nav_item_wrap"
+                app:drawable="@drawable/ic_menu_cpu"
+                app:text="@string/menu_a55_hardware" />
         </GridLayout>
 
 

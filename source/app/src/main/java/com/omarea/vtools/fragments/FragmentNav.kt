@@ -16,6 +16,7 @@ import com.omarea.Scene
 import com.omarea.common.ui.DialogHelper
 import com.omarea.common.ui.ThemeMode
 import com.omarea.kr.KrScriptConfig
+import com.omarea.library.hardware.DeviceBuildIdentity
 import com.omarea.library.shell.BatteryUtils
 import com.omarea.permissions.CheckRootStatus
 import com.omarea.shell_utils.BackupRestoreUtils
@@ -44,6 +45,8 @@ class FragmentNav : Fragment(), View.OnClickListener {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        view.findViewById<View>(R.id.nav_a55_hardware).visibility =
+            if (DeviceBuildIdentity.current().isSamsungA5560()) View.VISIBLE else View.GONE
         val nav = view.findViewById<LinearLayout>(R.id.nav)
         for (index in 1..nav.childCount) {
             val ele = nav.getChildAt(index)
@@ -279,6 +282,11 @@ class FragmentNav : Fragment(), View.OnClickListener {
                 }
                 R.id.nav_root_modules -> {
                     val intent = Intent(context, ActivityRootModules::class.java)
+                    startActivity(intent)
+                    return
+                }
+                R.id.nav_a55_hardware -> {
+                    val intent = Intent(context, ActivityA55Hardware::class.java)
                     startActivity(intent)
                     return
                 }
