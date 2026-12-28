@@ -415,10 +415,12 @@ public class GpuUtils {
 
     // #region Adreno GPU Power Level
     public static String getAdrenoGPUMinPowerLevel() {
-        return KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/min_pwrlevel");
+        return isSamsungA55Model() ? "" :
+                KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/min_pwrlevel");
     }
 
     public static void setAdrenoGPUMinPowerLevel(String value) {
+        if (isSamsungA55Model()) return;
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/min_pwrlevel;");
         commands.add("echo " + value + " > /sys/class/kgsl/kgsl-3d0/min_pwrlevel;");
@@ -426,10 +428,12 @@ public class GpuUtils {
     }
 
     public static String getAdrenoGPUMaxPowerLevel() {
-        return KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/max_pwrlevel");
+        return isSamsungA55Model() ? "" :
+                KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/max_pwrlevel");
     }
 
     public static void setAdrenoGPUMaxPowerLevel(String value) {
+        if (isSamsungA55Model()) return;
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/max_pwrlevel;");
         commands.add("echo " + value + " > /sys/class/kgsl/kgsl-3d0/max_pwrlevel;");
@@ -437,10 +441,12 @@ public class GpuUtils {
     }
 
     public static String getAdrenoGPUDefaultPowerLevel() {
-        return KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/default_pwrlevel");
+        return isSamsungA55Model() ? "" :
+                KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/default_pwrlevel");
     }
 
     public static void setAdrenoGPUDefaultPowerLevel(String value) {
+        if (isSamsungA55Model()) return;
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 /sys/class/kgsl/kgsl-3d0/default_pwrlevel;");
         commands.add("echo " + value + " > /sys/class/kgsl/kgsl-3d0/default_pwrlevel;");
@@ -448,6 +454,7 @@ public class GpuUtils {
     }
 
     public static String[] getAdrenoGPUPowerLevels() {
+        if (isSamsungA55Model()) return new String[]{};
         String leves = KernelProrp.INSTANCE.getProp("/sys/class/kgsl/kgsl-3d0/num_pwrlevels");
         try {
             int max = Integer.parseInt(leves);
