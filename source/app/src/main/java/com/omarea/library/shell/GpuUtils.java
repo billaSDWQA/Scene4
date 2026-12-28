@@ -58,7 +58,15 @@ public class GpuUtils {
     }
 
     public static String getGpuFreq() {
-        // A missing node may only mean root has not been granted yet. Retry discovery.
+        // Xclipse's gpu_clock is a live sysfs node. Re-probe it on every read
+        // instead of caching a stale path/permission result across service restarts.
+        if (isSamsungA55Model()) {
+            String path = "/sys/kernel/gpu/gpu_clock";
+            if (!RootFile.INSTANCE.fileExists(path)) return "";
+            String raw = KeepShellPublic.INSTANCE.doCmdSync("cat '" + path + "'");
+            return formatA55GpuFrequencyValue(raw);
+        }
+        // A missing node may only mean root has not been granted yet. Retry discovery
         // instead of permanently caching an empty command on the first launch.
         if (GPU_FREQ_CMD == null || GPU_FREQ_CMD.isEmpty()) {
             if (isSamsungA55Model()) {
