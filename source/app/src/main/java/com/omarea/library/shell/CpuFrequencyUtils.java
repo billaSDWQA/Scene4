@@ -571,7 +571,7 @@ public class CpuFrequencyUtils {
                 }
                 // Require every online CPU to belong to exactly one discovered
                 // policy. Otherwise saved cluster indices remain ambiguous.
-                if (complete && discovered.size == policies.length) {
+                if (complete && discovered.size() == policies.length) {
                     String onlineRaw = KernelProrp.INSTANCE.getProp(
                             "/sys/devices/system/cpu/online").trim();
                     String[] onlineCpus = A55PolicySafety.parseCpuList(onlineRaw);
@@ -588,6 +588,7 @@ public class CpuFrequencyUtils {
                 } else {
                     return new ArrayList<>();
                 }
+            }
             return cpuClusterInfo;
         }
         if (cpuClusterInfo != null) {
