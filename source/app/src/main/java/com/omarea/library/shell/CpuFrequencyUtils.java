@@ -48,13 +48,47 @@ public class CpuFrequencyUtils {
                 commands.add(buildA55PolicyWrite(policy, "scaling_governor",
                         config.governor, "scaling_available_governors"));
             }
-            if (config.max_freq != null && config.max_freq.matches("[0-9]{1,12}")) {
-                commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
-                        config.max_freq, "scaling_available_frequencies"));
-            }
-            if (config.min_freq != null && config.min_freq.matches("[0-9]{1,12}")) {
-                commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
-                        config.min_freq, "scaling_available_frequencies"));
+
+            // Respect the current min/max window and choose a safe write order.
+            // If a target would cross the opposite bound, do not emit the writes.
+            String currentMin = KernelProrp.INSTANCE.getProp(policy + "/scaling_min_freq").trim();
+            String currentMax = KernelProrp.INSTANCE.getProp(policy + "/scaling_max_freq").trim();
+            boolean minRequested = config.min_freq != null && config.min_freq.matches("[0-9]{1,12}");
+            boolean maxRequested = config.max_freq != null && config.max_freq.matches("[0-9]{1,12}");
+            try {
+                long oldMin = Long.parseLong(currentMin);
+                long oldMax = Long.parseLong(currentMax);
+                long targetMin = minRequested ? Long.parseLong(config.min_freq) : oldMin;
+                long targetMax = maxRequested ? Long.parseLong(config.max_freq) : oldMax;
+
+                if (targetMin <= targetMax) {
+                    if (minRequested && maxRequested) {
+                        if (targetMin > oldMax) {
+                            commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
+                                    config.max_freq, "scaling_available_frequencies"));
+                            commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
+                                    config.min_freq, "scaling_available_frequencies"));
+                        } else if (targetMax < oldMin) {
+                            commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
+                                    config.min_freq, "scaling_available_frequencies"));
+                            commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
+                                    config.max_freq, "scaling_available_frequencies"));
+                        } else {
+                            commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
+                                    config.min_freq, "scaling_available_frequencies"));
+                            commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
+                                    config.max_freq, "scaling_available_frequencies"));
+                        }
+                    } else if (minRequested && targetMin <= oldMax) {
+                        commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
+                                config.min_freq, "scaling_available_frequencies"));
+                    } else if (maxRequested && targetMax >= oldMin) {
+                        commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
+                                config.max_freq, "scaling_available_frequencies"));
+                    }
+                }
+            } catch (NumberFormatException ignored) {
+                // A missing/invalid live bound means no frequency write is safe.
             }
         }
         return commands;
