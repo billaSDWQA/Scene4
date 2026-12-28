@@ -16,7 +16,7 @@ import com.omarea.scene_mode.ModeSwitcher
  * It does not run the legacy Exynos5 shell script or a second scheduler.
  */
 object A55OfficialModeAdapter {
-    private data class ModeTuning(
+    internal data class ModeTuning(
         val littleMin: Int,
         val littleMax: Int,
         val bigMin: Int,
@@ -27,7 +27,7 @@ object A55OfficialModeAdapter {
         "system-background", "background", "foreground", "top-app", "dexopt"
     )
 
-    private fun tuning(mode: String, source: String): ModeTuning? {
+    internal fun tuning(mode: String, source: String): ModeTuning? {
         val conservative = source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE
         return when (mode) {
             "powersave" -> ModeTuning(0, 93, 0, 38)
