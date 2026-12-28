@@ -132,6 +132,7 @@ public class A55HardwareBackendTest {
                 "__CPU_STAT_DATA__cpu 100 0 50 850 0 0 0 0\n" +
                 "__CPU_STAT_DATA__cpu0 20 0 10 170 0 0 0 0\n" +
                 "__CPU_STAT_DATA__cpu1 10 bad 5 85 0 0 0 0\n" +
+                "__CPU_STAT_DATA__cpu1 11 0 5 85 0 0 0 0\n" +
                 "__CPU_STAT_FIRST_END__\n" +
                 "__CPU_STAT_SECOND_BEGIN__\n" +
                 "__CPU_STAT_DATA__cpu 120 0 60 920 0 0 0 0\n" +
