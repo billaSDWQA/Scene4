@@ -59,7 +59,7 @@ public class GpuUtils {
     }
 
     public static String getGpuFreq() {
-        if (GPU_FREQ_CMD == null) {
+        // A missing node may only mean root has not been granted yet. Retry discovery\n        // instead of permanently caching an empty command on the first launch.\n        if (GPU_FREQ_CMD == null || GPU_FREQ_CMD.isEmpty()) {
             String path1 = getGpuParamsDir() + "/cur_freq"; // 骁龙
             String path2 = "/sys/kernel/gpu/gpu_clock";
             String path3 = "/sys/kernel/debug/ged/hal/current_freqency"; // 天玑820
@@ -219,12 +219,11 @@ public class GpuUtils {
     }
 
     public static boolean isA55GPU() {
-        if ($isA55GPU == null) {
-            $isA55GPU = isSamsungA55Model() &&
-                    RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_freq_table") &&
-                    RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_governor");
-        }
-        return $isA55GPU;
+        // Do not cache a negative result: root authorization and node visibility
+        // can change after the app starts. Re-probe the two capability nodes.
+        return isSamsungA55Model() &&
+                RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_freq_table") &&
+                RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_governor");
     }
 
     public static boolean supported() {
@@ -258,7 +257,8 @@ public class GpuUtils {
     private static String getGpuParamsDir() {
         if (gpuParamsDir == null) {
             if (isSamsungA55Model()) {
-                gpuParamsDir = isA55GPU() ? "/sys/kernel/gpu" : "";
+                // Fixed candidate directory; capability is checked separately and live.
+                gpuParamsDir = "/sys/kernel/gpu";
             } else if (isAdrenoGPU()) {
                 gpuParamsDir = gpuParamsDirAdreno + "/devfreq";
             } else if (isMaliGPU()) {
