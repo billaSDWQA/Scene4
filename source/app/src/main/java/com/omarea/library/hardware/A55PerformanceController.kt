@@ -169,10 +169,18 @@ class A55PerformanceController(context: Context) {
                 ok = false
                 return@forEach
             }
-            if (oldMin > nowMax) cpu.setMaxFrequency(oldMax.toString(), index)
-            cpu.setMinFrequency(minOf(oldMin, oldMax).toString(), index)
-            cpu.setMaxFrequency(oldMax.toString(), index)
-            cpu.setMinFrequency(oldMin.toString(), index)
+            // Restore the original window without ever creating min > max.
+            if (oldMax < nowMin) {
+                cpu.setMinFrequency(oldMin.toString(), index)
+                cpu.setMaxFrequency(oldMax.toString(), index)
+            } else if (oldMin > nowMax) {
+                cpu.setMaxFrequency(oldMax.toString(), index)
+                cpu.setMinFrequency(oldMin.toString(), index)
+            } else {
+                if (oldMin < nowMin) cpu.setMinFrequency(oldMin.toString(), index)
+                cpu.setMaxFrequency(oldMax.toString(), index)
+                cpu.setMinFrequency(oldMin.toString(), index)
+            }
             if (cpu.getCurrentMinFrequency(index).trim() != oldMin.toString() ||
                 cpu.getCurrentMaxFrequency(index).trim() != oldMax.toString() ||
                 cpu.getCurrentScalingGovernor(index).trim() != p[4]) ok = false
@@ -184,11 +192,21 @@ class A55PerformanceController(context: Context) {
             val oldMin = gpu[1].toLongOrNull()
             val oldMax = gpu[2].toLongOrNull()
             if (oldMin == null || oldMax == null) ok = false else {
-                if (GpuUtils.getMinFreq().trim().toLongOrNull()?.let { it >= oldMax } == true) {
-                    GpuUtils.setA55MaxFreq(oldMax.toString())
+                val currentMin = GpuUtils.getMinFreq().trim().toLongOrNull()
+                val currentMax = GpuUtils.getMaxFreq().trim().toLongOrNull()
+                if (currentMin == null || currentMax == null) {
+                    ok = false
+                } else if (oldMax < currentMin) {
+                    if (!GpuUtils.setA55MinFreq(oldMin.toString()) && GpuUtils.getMinFreq().trim() != oldMin.toString()) ok = false
+                    if (!GpuUtils.setA55MaxFreq(oldMax.toString()) && GpuUtils.getMaxFreq().trim() != oldMax.toString()) ok = false
+                } else if (oldMin > currentMax) {
+                    if (!GpuUtils.setA55MaxFreq(oldMax.toString()) && GpuUtils.getMaxFreq().trim() != oldMax.toString()) ok = false
+                    if (!GpuUtils.setA55MinFreq(oldMin.toString()) && GpuUtils.getMinFreq().trim() != oldMin.toString()) ok = false
+                } else {
+                    if (oldMin < currentMin && !GpuUtils.setA55MinFreq(oldMin.toString()) && GpuUtils.getMinFreq().trim() != oldMin.toString()) ok = false
+                    if (!GpuUtils.setA55MaxFreq(oldMax.toString()) && GpuUtils.getMaxFreq().trim() != oldMax.toString()) ok = false
+                    if (!GpuUtils.setA55MinFreq(oldMin.toString()) && GpuUtils.getMinFreq().trim() != oldMin.toString()) ok = false
                 }
-                if (!GpuUtils.setA55MinFreq(oldMin.toString()) && GpuUtils.getMinFreq().trim() != oldMin.toString()) ok = false
-                if (!GpuUtils.setA55MaxFreq(oldMax.toString()) && GpuUtils.getMaxFreq().trim() != oldMax.toString()) ok = false
             }
         }
         if (ok) {
