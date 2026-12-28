@@ -36,6 +36,7 @@ import java.util.*
 class FloatMonitor(private val mContext: Context) {
     private var cpuLoadUtils = CpuLoadUtils()
     private var CpuFrequencyUtil = CpuFrequencyUtils()
+    private val thermalControlUtils = ThermalControlUtils()
 
     private val globalSPF = mContext.getSharedPreferences(SpfConfig.GLOBAL_SPF, Context.MODE_PRIVATE)
 
@@ -279,8 +280,9 @@ class FloatMonitor(private val mContext: Context) {
             null
         }
 
-        // GPU内存使用
+        // GPU memory and A55 silicon thermal telemetry use their native driver nodes.
         val gpuMemoryUsage = GpuUtils.getMemoryUsage()
+        val a55ThermalSummary = thermalControlUtils.getA55ThermalSummary()
 
         val otherInfoBuilder = SpannableStringBuilder()
         if (showOtherInfo) {
@@ -294,6 +296,11 @@ class FloatMonitor(private val mContext: Context) {
 
                 if (gpuMemoryUsage != null) {
                     append(whiteBoldSpan("#GMEM " + gpuMemoryUsage))
+                    append("\n")
+                }
+
+                if (a55ThermalSummary.isNotBlank()) {
+                    append(whiteBoldSpan("#THERM " + a55ThermalSummary))
                     append("\n")
                 }
 
