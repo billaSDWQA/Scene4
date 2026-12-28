@@ -113,6 +113,25 @@ public class A55PolicySafetyTest {
     }
 
     @Test
+    public void validatesRequestedFrequencyWindowAsOneProfileUnit() throws Exception {
+        assertTrue((Boolean) call("isValidFrequencyWindow",
+                new Class<?>[]{long.class, long.class, String.class, String.class},
+                300000L, 900000L, "450000", "850000"));
+        assertTrue((Boolean) call("isValidFrequencyWindow",
+                new Class<?>[]{long.class, long.class, String.class, String.class},
+                300000L, 900000L, "300000", ""));
+        assertFalse((Boolean) call("isValidFrequencyWindow",
+                new Class<?>[]{long.class, long.class, String.class, String.class},
+                300000L, 900000L, "950000", ""));
+        assertFalse((Boolean) call("isValidFrequencyWindow",
+                new Class<?>[]{long.class, long.class, String.class, String.class},
+                300000L, 900000L, "800000", "700000"));
+        assertFalse((Boolean) call("isValidFrequencyWindow",
+                new Class<?>[]{long.class, long.class, String.class, String.class},
+                0L, 900000L, "450000", ""));
+    }
+
+    @Test
     public void acceptsOnlySimpleGovernorTokens() throws Exception {
         assertTrue(validGovernor("schedutil"));
         assertTrue(validGovernor("performance"));
