@@ -227,10 +227,17 @@ public class GpuUtils {
     }
 
     public static boolean supported() {
-        return isAdrenoGPU() || isMaliGPU() || isA55GPU();
+        if (isSamsungA55Model()) {
+            // Never fall back to the Adreno/Mali controls on the Xclipse target.
+            return isA55GPU();
+        }
+        return isAdrenoGPU() || isMaliGPU();
     }
 
     public static boolean isAdrenoGPU() {
+        if (isSamsungA55Model()) {
+            return false;
+        }
         if ($isAdrenoGPU == null) {
             $isAdrenoGPU = new File(gpuParamsDirAdreno).exists() || RootFile.INSTANCE.dirExists(gpuParamsDirAdreno);
         }
@@ -238,6 +245,9 @@ public class GpuUtils {
     }
 
     private static boolean isMaliGPU() {
+        if (isSamsungA55Model()) {
+            return false;
+        }
         if ($isMaliGPU == null) {
             $isMaliGPU = new File(gpuParamsDirMali).exists() || RootFile.INSTANCE.dirExists(gpuParamsDirMali);
         }
