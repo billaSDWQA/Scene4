@@ -154,7 +154,27 @@ public class CpuFrequencyUtils {
     private String readA55PolicyValue(Integer cluster, String node) {
         String policy = getA55PolicyPath(cluster);
         if (policy.isEmpty()) return "";
-        return KernelProrp.INSTANCE.getProp(policy + "/" + node);
+        String value = KernelProrp.INSTANCE.getProp(policy + "/" + node).trim();
+        String lower = value.toLowerCase(Locale.ROOT);
+        if ("error".equals(lower) || lower.contains("permission denied") ||
+                lower.startsWith("cat:") || lower.startsWith("not found")) {
+            return "";
+        }
+        return value;
+    }
+
+    private String[] splitA55Tokens(String raw, boolean numeric) {
+        if (raw == null) return new String[]{};
+        String value = raw.trim();
+        if (value.isEmpty()) return new String[]{};
+        String[] tokens = value.split("\\s+");
+        ArrayList<String> valid = new ArrayList<>();
+        for (String token : tokens) {
+            if (numeric ? token.matches("[0-9]{1,12}") : token.matches("[A-Za-z0-9_-]{1,40}")) {
+                valid.add(token);
+            }
+        }
+        return valid.toArray(new String[valid.size()]);
     }
 
     private Integer findA55ClusterForCore(String core) {
@@ -217,8 +237,7 @@ public class CpuFrequencyUtils {
 
     public String[] getAvailableFrequencies(Integer cluster) {
         if (isSamsungA55Device()) {
-            String value = readA55PolicyValue(cluster, "scaling_available_frequencies").trim();
-            return value.isEmpty() ? new String[]{} : value.split("[ ]+");
+            return splitA55Tokens(readA55PolicyValue(cluster, "scaling_available_frequencies"), true);
         }
         if (cluster >= getClusterInfo().size()) {
             return new String[]{};
@@ -292,8 +311,7 @@ public class CpuFrequencyUtils {
 
     public String[] getAvailableGovernors(Integer cluster) {
         if (isSamsungA55Device()) {
-            String value = readA55PolicyValue(cluster, "scaling_available_governors").trim();
-            return value.isEmpty() ? new String[]{} : value.split("[ ]+");
+            return splitA55Tokens(readA55PolicyValue(cluster, "scaling_available_governors"), false);
         }
         if (cluster >= getClusterInfo().size()) {
             return new String[]{};
