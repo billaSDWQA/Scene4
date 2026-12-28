@@ -67,6 +67,7 @@ public class A55HardwareBackendTest {
 
     @Test
     public void probeEnvelopeRequiresStandaloneMarkers() throws Exception {
+        Object instance = backend();
         Method method = backendMethod("hasProbeEnvelope");
 
         assertFalse((Boolean) method.invoke(instance,
