@@ -275,7 +275,18 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             done
 
             for devfreq in /sys/class/devfreq/*gpu* /sys/class/devfreq/*mali* /sys/class/devfreq/*g3d*; do
-                [ -d "${'
+                [ -d "${'$'}devfreq" ] || continue
+                for key in cur_freq available_frequencies governor available_governors min_freq max_freq gpu_load load utilization utilisation busy; do
+                    probe_node "${'$'}devfreq/${'$'}key"
+                done
+            done
+
+            # Exynos Xclipse exposes its selected utilization source and
+            # explicit byte-count GPU memory table under the SGPU interface.
+            for key in available_utilization_sources utilization_source current_utilization current_cu_utilization valid_time; do
+                probe_node "/sys/class/devfreq/10e00000.sgpu/interface/${'$'}key"
+            done
+            probe_node /sys/kernel/gpu/mem_info
 
             for zone in /sys/class/thermal/thermal_zone*; do
                 [ -d "${'$'}zone" ] || continue
