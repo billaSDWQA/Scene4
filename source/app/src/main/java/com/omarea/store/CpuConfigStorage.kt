@@ -5,6 +5,7 @@ import android.os.Build
 import com.omarea.common.shared.ObjectStorage
 import com.omarea.common.shell.KeepShellPublic
 import com.omarea.library.shell.CpuFrequencyUtils
+import com.omarea.library.shell.GpuUtils
 import com.omarea.model.CpuStatus
 import java.io.File
 
@@ -45,6 +46,7 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
                     if (commands.isNotBlank()) {
                         KeepShellPublic.doCmdSync(commands)
                     }
+                    applyA55GpuConfig(this)
                 }
             }
         } else if (File(cacheName).exists()) {
@@ -55,6 +57,59 @@ class CpuConfigStorage(private val context: Context) : ObjectStorage<CpuStatus>(
                 saveCache(commands, name)
                 KeepShellPublic.doCmdSync(commands)
             }
+        }
+    }
+
+    /**
+     * Apply the A55 Xclipse limits through its allow-listed, read-back verified
+     * setters. The stored legacy Adreno fields are reused as profile storage,
+     * but no Adreno node or shell command is ever emitted on this device.
+     */
+    private fun applyA55GpuConfig(status: CpuStatus) {
+        if (!GpuUtils.isA55GPU()) return
+
+        val targetMin = status.adrenoMinFreq.trim()
+        val targetMax = status.adrenoMaxFreq.trim()
+        val currentMin = GpuUtils.getMinFreq().trim()
+        val currentMax = GpuUtils.getMaxFreq().trim()
+
+        try {
+            val oldMin = currentMin.toLong()
+            val oldMax = currentMax.toLong()
+            val newMin = if (targetMin.matches(Regex("[0-9]{1,12}"))) targetMin.toLong() else oldMin
+            val newMax = if (targetMax.matches(Regex("[0-9]{1,12}"))) targetMax.toLong() else oldMax
+
+            if (newMin < newMax) {
+                when {
+                    newMin > oldMax -> {
+                        if (targetMax.isNotEmpty() && GpuUtils.setA55MaxFreq(targetMax) &&
+                            targetMin.isNotEmpty()) {
+                            GpuUtils.setA55MinFreq(targetMin)
+                        }
+                    }
+                    newMax < oldMin -> {
+                        if (targetMin.isNotEmpty() && GpuUtils.setA55MinFreq(targetMin) &&
+                            targetMax.isNotEmpty()) {
+                            GpuUtils.setA55MaxFreq(targetMax)
+                        }
+                    }
+                    else -> {
+                        if (targetMin.isNotEmpty()) GpuUtils.setA55MinFreq(targetMin)
+                        if (targetMax.isNotEmpty()) GpuUtils.setA55MaxFreq(targetMax)
+                    }
+                }
+            } else if (newMin == oldMin && targetMax.isNotEmpty() && newMax > oldMin) {
+                GpuUtils.setA55MaxFreq(targetMax)
+            } else if (newMax == oldMax && targetMin.isNotEmpty() && newMin < oldMax) {
+                GpuUtils.setA55MinFreq(targetMin)
+            }
+        } catch (ignored: NumberFormatException) {
+            // Missing live bounds: leave GPU frequency limits unchanged.
+        }
+
+        val governor = status.adrenoGovernor.trim()
+        if (governor.isNotEmpty()) {
+            GpuUtils.setA55Governor(governor)
         }
     }
 
