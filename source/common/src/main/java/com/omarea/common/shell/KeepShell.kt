@@ -187,4 +187,16 @@ public class KeepShell(private var rootMode: Boolean = true) {
             currentIsIdle = true
         }
     }
+    
+    // Execute a command and translate resource markers in its output.
+    // This overload is additive; the original doCmdSync(String) remains unchanged.
+    public fun doCmdSync(shellCommand: String, shellTranslation: ShellTranslation): String {
+        val rows = doCmdSync(shellCommand).split("\n")
+        return if (rows.isNotEmpty()) {
+            shellTranslation.resolveRows(rows)
+        } else {
+            ""
+        }
+    }
+
 }

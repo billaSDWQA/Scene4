@@ -17,6 +17,7 @@ import com.omarea.common.shell.KeepShellPublic
 import com.omarea.common.ui.DialogHelper
 import com.omarea.common.ui.ProgressBarDialog
 import com.omarea.data.GlobalStatus
+import com.omarea.library.device.GpuInfo
 import com.omarea.library.shell.*
 import com.omarea.model.CpuCoreInfo
 import com.omarea.scene_mode.CpuConfigInstaller
@@ -35,6 +36,7 @@ import kotlin.collections.HashMap
 
 class FragmentHome : androidx.fragment.app.Fragment() {
     private val modeSwitcher = ModeSwitcher()
+    private var mGpuInfo: GpuInfo? = null
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?,
                               savedInstanceState: Bundle?): View? {
@@ -161,6 +163,15 @@ class FragmentHome : androidx.fragment.app.Fragment() {
             21 -> "Android 5.0"
             else -> "SDK(" + Build.VERSION.SDK_INT + ")"
         } // (Build.MANUFACTURER + " " + Build.MODEL + " (SDK" + Build.VERSION.SDK_INT + ")").trim()
+
+        // Identify the actual OpenGL renderer/vendor without changing GPU clock/load probing.
+        GpuInfo.getGpuInfo(home_gpu_info) { gpuInfo ->
+            home_gpu.removeView(home_gpu_info)
+            mGpuInfo = gpuInfo
+            if (isAdded) {
+                home_gpu_info_text.text = "${gpuInfo.glVendor} ${gpuInfo.glRender}\n${gpuInfo.glVersion}"
+            }
+        }
     }
 
     @SuppressLint("SetTextI18n")
@@ -321,7 +332,7 @@ class FragmentHome : androidx.fragment.app.Fragment() {
                 home_battery_temperature.text = "${temperature}°C"
 
                 home_gpu_freq.text = gpuFreq
-                home_gpu_load.text = "负载：$gpuLoad%"
+                home_gpu_load.text = if (gpuLoad > -1) "负载：$gpuLoad%" else "负载：不可用"
                 if (gpuLoad > -1) {
                     home_gpu_chat.setData(100.toFloat(), (100 - gpuLoad).toFloat())
                 }

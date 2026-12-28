@@ -223,6 +223,19 @@
                 style="@style/nav_item_wrap_right"
                 app:drawable="@drawable/ic_menu_hot"
                 app:text="@string/menu_miui_thermal" />
+
+            <com.omarea.ui.NavItem
+                android:id="@+id/nav_root_modules"
+                style="@style/nav_item_wrap"
+                android:tag="root"
+                app:drawable="@drawable/ic_menu_magisk"
+                app:text="@string/menu_root_modules" />
+
+            <com.omarea.ui.NavItem
+                android:id="@+id/nav_a55_hardware"
+                style="@style/nav_item_wrap"
+                app:drawable="@drawable/ic_menu_cpu"
+                app:text="@string/menu_a55_hardware" />
         </GridLayout>
 
 
