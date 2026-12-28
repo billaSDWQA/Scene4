@@ -24,6 +24,7 @@ object A55OfficialModeAdapter {
         "foreground/boost" to "4-7",
         "foreground" to "0-7",
         "top-app" to "0-7",
+        "dexopt" to "0-6",
         "dex2oat" to "0-6"
     )
 
@@ -183,7 +184,7 @@ object A55OfficialModeAdapter {
         val gpuMaxTarget = when (mode) {
             "powersave" -> 806000L
             "balance" -> if (source == ModeSwitcher.SOURCE_SCENE_CONSERVATIVE) 900000L else 1000000L
-            "performance" -> 1150000L
+            "performance" -> 1152000L
             "fast" -> 1300000L
             else -> 806000L
         }
