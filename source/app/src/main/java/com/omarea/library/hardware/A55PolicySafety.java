@@ -17,6 +17,12 @@ public final class A55PolicySafety {
     private A55PolicySafety() {
     }
 
+    /** Raw vendor powercfg shell scripts are not a validated A55 control surface. */
+    public static boolean isLegacyPowerConfigBlocked(boolean isA55Device,
+                                                       boolean isStructuredCustomProfile) {
+        return isA55Device && !isStructuredCustomProfile;
+    }
+
     /**
      * Parse Linux CPU-list forms such as "0 1 2 3", "0-3,6" or "0, 2-3".
      * Duplicate IDs are normalized; malformed, oversized or out-of-range
