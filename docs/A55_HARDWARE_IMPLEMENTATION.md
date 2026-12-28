@@ -1,0 +1,32 @@
+# A55 Hardware Backend — Implementation Notes
+
+**Branch:** `feature/scene5-selective-backport`  
+**Target model:** Samsung SM-A5560  
+**Expected platform:** Exynos 1480 / Xclipse 530  
+**Status:** Read-only discovery scaffold; live-device validation remains pending.
+
+## Implemented
+
+- Added `A55HardwareBackend` behind a separate hardware package; no existing Scene4 tuning entry points are renamed or replaced.
+- The profile gate checks Samsung manufacturer + exact model `SM-A5560`. It does not claim that the SoC or GPU is proven solely from the model string.
+- CPU cpufreq policy folders are enumerated dynamically. No assumptions are made about policy0/policy4 cluster assignment.
+- GPU paths from the old device report are treated only as candidate paths. Existence, readability and writability are probed on each run.
+- Thermal zones are discovered dynamically and each zone's own type is returned with its temperature path.
+- Memory information and PSI are probed only when present.
+- All sysfs/procfs operations are read-only. The backend has no API for writing frequency, governor, thermal, or other node values.
+
+## Current API
+
+`DeviceBuildIdentity` exposes Android Build identity fields.
+
+`A55HardwareBackend.discover()` returns `A55HardwareSnapshot`, including the profile status and a list of `HardwareNodeReading` records with path, existence, read/write access checks, and observed value.
+
+The writable field means only that the current process's access check reports writable. It is not a write test and does not guarantee that a write would be accepted by the kernel driver.
+
+## Deliberately deferred
+
+- Do not enable node writes or automatic boosts.
+- Do not interpret GPU utilisation as a percentage until a validated source and unit are identified.
+- Do not label an unknown thermal zone as CPU, GPU, battery, or skin.
+- Do not map CPU policy indices to efficiency/performance clusters until the runtime topology is captured.
+- Before the A55 hardware profile is finalized, request a fresh read-only device capture from the user. Historical values in the draft are not defaults.
