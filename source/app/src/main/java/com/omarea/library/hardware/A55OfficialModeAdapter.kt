@@ -12,7 +12,7 @@ import com.omarea.vtools.services.A55PerformanceService
  * No legacy shell profile or static frequency writer runs alongside the service.
  */
 object A55OfficialModeAdapter {
-    private fun controllerMode(mode: String): A55PerformanceController.Mode? = when (mode) {
+    internal fun controllerMode(mode: String): A55PerformanceController.Mode? = when (mode) {
         "powersave" -> A55PerformanceController.Mode.POWER_SAVE
         "balance" -> A55PerformanceController.Mode.BALANCED
         "performance" -> A55PerformanceController.Mode.PERFORMANCE
