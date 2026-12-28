@@ -133,6 +133,12 @@ public class GpuUtils {
     }
 
     public static int getGpuLoad() {
+        // Xclipse utilization candidates have not yet been unit-validated on SM-A5560.
+        // Never label a raw gpu_busy counter as a percentage.
+        if ("samsung".equalsIgnoreCase(Build.MANUFACTURER) &&
+                "SM-A5560".equalsIgnoreCase(Build.MODEL)) {
+            return -1;
+        }
         if (GPU_LOAD_PATH == null) {
             String[] paths = new String[]{
                     // 旧骁龙

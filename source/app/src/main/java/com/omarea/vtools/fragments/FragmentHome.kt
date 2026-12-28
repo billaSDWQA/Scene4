@@ -332,7 +332,7 @@ class FragmentHome : androidx.fragment.app.Fragment() {
                 home_battery_temperature.text = "${temperature}°C"
 
                 home_gpu_freq.text = gpuFreq
-                home_gpu_load.text = "负载：$gpuLoad%"
+                home_gpu_load.text = if (gpuLoad > -1) "负载：$gpuLoad%" else "负载：不可用"
                 if (gpuLoad > -1) {
                     home_gpu_chat.setData(100.toFloat(), (100 - gpuLoad).toFloat())
                 }
