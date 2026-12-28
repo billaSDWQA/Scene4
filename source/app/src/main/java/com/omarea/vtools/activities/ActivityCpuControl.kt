@@ -98,16 +98,6 @@ class ActivityCpuControl : ActivityBase() {
 
         handler.post {
             try {
-                if (a55Device) {
-                    // A55 core hotplug and legacy cpuset nodes have not been
-                    // validated on the live device; hide controls rather than
-                    // presenting no-op or potentially unrelated legacy actions.
-                    cpu_cores.visibility = View.GONE
-                    cpuset_bg.visibility = View.GONE
-                    cpuset_system_bg.visibility = View.GONE
-                    cpuset_foreground.visibility = View.GONE
-                    cpuset_top_app.visibility = View.GONE
-                }
                 if (exynosHMP || exynosCpuhotplugSupport) {
                     cpu_exynos.visibility = View.VISIBLE
                     exynos_cpuhotplug.isEnabled = exynosCpuhotplugSupport
@@ -138,6 +128,11 @@ class ActivityCpuControl : ActivityBase() {
                 for (i in 0 until coreCount) {
                     val checkBox = CheckBox(context)
                     checkBox.text = "CPU$i"
+                    if (a55Device) {
+                        // CPU0 and CPU4 are the mandatory online anchor CPUs for their policies.
+                        checkBox.isEnabled = i != 0 && i != 4 &&
+                                CpuFrequencyUtil.isA55CoreOnlineNodeWritable(i)
+                    }
                     cores.add(checkBox)
                     val params = GridLayout.LayoutParams()
                     params.height = GridLayout.LayoutParams.WRAP_CONTENT
@@ -202,6 +197,7 @@ class ActivityCpuControl : ActivityBase() {
                 val core = i
                 cores[core].setOnClickListener {
                     CpuFrequencyUtil.setCoreOnlineState(core, (it as CheckBox).isChecked)
+                    (it as CheckBox).isChecked = CpuFrequencyUtil.getCoreOnlineState(core)
                 }
             }
 
@@ -400,13 +396,25 @@ class ActivityCpuControl : ActivityBase() {
         }
     }
 
+    private fun setCpuSetGroup(group: String, value: String) {
+        val applied = if (a55Device) {
+            CpuFrequencyUtil.setA55CpuSet(group, value)
+        } else {
+            KernelProrp.setProp("/dev/cpuset/" + group + "/cpus", value)
+            true
+        }
+        if (!applied) {
+            Toast.makeText(context, "CPU 集合寫入失敗，已保留原設定。", Toast.LENGTH_SHORT).show()
+            updateState()
+        }
+    }
+
     private fun bindCpuSetConfig() {
-        if (a55Device) return
         cpuset_bg.setOnClickListener {
             bindCpuSetConfig(status.cpusetBackground, object: PickerCallback2 {
                 override fun onSelected(result: BooleanArray) {
                     status.cpusetBackground = parsetCpuset(result)
-                    KernelProrp.setProp("/dev/cpuset/background/cpus", status.cpusetBackground)
+                    setCpuSetGroup("background", status.cpusetBackground)
                 }
             })
         }
@@ -414,7 +422,7 @@ class ActivityCpuControl : ActivityBase() {
             bindCpuSetConfig(status.cpusetSysBackground, object: PickerCallback2 {
                 override fun onSelected(result: BooleanArray) {
                     status.cpusetSysBackground = parsetCpuset(result)
-                    KernelProrp.setProp("/dev/cpuset/system-background/cpus", status.cpusetSysBackground)
+                    setCpuSetGroup("system-background", status.cpusetSysBackground)
                 }
             })
         }
@@ -422,7 +430,7 @@ class ActivityCpuControl : ActivityBase() {
             bindCpuSetConfig(status.cpusetForeground, object: PickerCallback2 {
                 override fun onSelected(result: BooleanArray) {
                     status.cpusetForeground = parsetCpuset(result)
-                    KernelProrp.setProp("/dev/cpuset/foreground/cpus", status.cpusetForeground)
+                    setCpuSetGroup("foreground", status.cpusetForeground)
                 }
             })
         }
@@ -430,7 +438,7 @@ class ActivityCpuControl : ActivityBase() {
             bindCpuSetConfig(status.cpusetTopApp, object: PickerCallback2 {
                 override fun onSelected(result: BooleanArray) {
                     status.cpusetTopApp = parsetCpuset(result)
-                    KernelProrp.setProp("/dev/cpuset/top-app/cpus", status.cpusetTopApp)
+                    setCpuSetGroup("top-app", status.cpusetTopApp)
                 }
             })
         }
