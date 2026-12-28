@@ -13,6 +13,8 @@ public class GpuUtils {
     private static String GPU_LOAD_PATH = null;
     private static String GPU_FREQ_CMD = null;
     private static boolean GPU_FREQ_IS_A55_CLOCK = false;
+    private static Boolean $isA55GPU = null;
+    private static long A55_GPU_FREQ_DIVISOR = -1L;
 
     private static String GPU_MEMORY_CMD = null;
     private static String GPU_MEMORY_CMD1 = "cat /proc/mali/memory_usage | grep \"Total\" | cut -f2 -d \"(\" | cut -f1 -d \" \"";
@@ -65,9 +67,7 @@ public class GpuUtils {
                 GPU_FREQ_CMD = "cat " + path1;
             } else if (RootFile.INSTANCE.fileExists(path2)) {
                 GPU_FREQ_CMD = "cat " + path2;
-                GPU_FREQ_IS_A55_CLOCK =
-                        "samsung".equalsIgnoreCase(Build.MANUFACTURER) &&
-                        "SM-A5560".equalsIgnoreCase(Build.MODEL);
+                GPU_FREQ_IS_A55_CLOCK = isA55GPU();
             } else if (RootFile.INSTANCE.fileExists(path3)) {
                 // 天玑820
                 GPU_FREQ_CMD = "echo $((`cat /sys/kernel/debug/ged/hal/current_freqency | cut -f2 -d ' '` / 1000))";
@@ -84,7 +84,7 @@ public class GpuUtils {
         } else {
             String freq = KeepShellPublic.INSTANCE.doCmdSync(GPU_FREQ_CMD);
             if (GPU_FREQ_IS_A55_CLOCK) {
-                return formatA55GpuFrequency(freq);
+                return formatA55GpuFrequencyValue(freq);
             }
             if (freq.length() > 6) {
                 return freq.substring(0, freq.length() - 6);
@@ -97,29 +97,39 @@ public class GpuUtils {
      * SM-A5560 exposes gpu_clock in the same base unit as gpu_freq_table.
      * Convert only after reading the live table; do not assume kHz/Hz blindly.
      */
-    private static String formatA55GpuFrequency(String rawFrequency) {
+    public static String formatA55GpuFrequencyValue(String rawFrequency) {
         try {
             long current = Long.parseLong(rawFrequency.trim());
-            String table = KeepShellPublic.INSTANCE.doCmdSync("cat /sys/kernel/gpu/gpu_freq_table");
-            long maxTableValue = 0L;
-            for (String value : table.trim().split("\\s+")) {
-                try {
-                    maxTableValue = Math.max(maxTableValue, Long.parseLong(value));
-                } catch (NumberFormatException ignored) {
-                }
-            }
-
-            if (maxTableValue >= 100000000L) {
-                return String.valueOf(current / 1000000L);
-            } else if (maxTableValue >= 100000L) {
-                return String.valueOf(current / 1000L);
-            } else if (maxTableValue >= 1000L) {
-                return String.valueOf(current);
+            long divisor = getA55GpuFrequencyDivisor();
+            if (divisor > 0L) {
+                return String.valueOf(current / divisor);
             }
         } catch (Exception ignored) {
         }
         // Unknown or unreadable units are shown as unknown instead of a false MHz value.
         return "?";
+    }
+
+    private static synchronized long getA55GpuFrequencyDivisor() {
+        if (A55_GPU_FREQ_DIVISOR > 0L) {
+            return A55_GPU_FREQ_DIVISOR;
+        }
+        String table = KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_freq_table'");
+        long maxTableValue = 0L;
+        for (String value : table.trim().split("\\s+")) {
+            try {
+                maxTableValue = Math.max(maxTableValue, Long.parseLong(value));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        if (maxTableValue >= 100000000L) {
+            A55_GPU_FREQ_DIVISOR = 1000000L;
+        } else if (maxTableValue >= 100000L) {
+            A55_GPU_FREQ_DIVISOR = 1000L;
+        } else if (maxTableValue >= 1000L) {
+            A55_GPU_FREQ_DIVISOR = 1L;
+        }
+        return A55_GPU_FREQ_DIVISOR;
     }
 
     public static int getGpuLoad() {
@@ -158,7 +168,17 @@ public class GpuUtils {
         }
     }
 
+    private static String[] splitA55List(String raw) {
+        if (raw == null || raw.trim().isEmpty() || raw.equals("error")) {
+            return new String[]{};
+        }
+        return raw.trim().split("\\s+");
+    }
+
     public static String[] getAvailableFreqs() {
+        if (isA55GPU()) {
+            return splitA55List(KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_freq_table'"));
+        }
         String freqs = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_frequencies");
         return freqs.isEmpty() ? (new String[]{}) : freqs.split("[ ]+");
     }
@@ -174,8 +194,23 @@ public class GpuUtils {
         return new String[]{};
     }
 
+    /**
+     * Exact Samsung SM-A5560 adapter. Existence checks keep other A-series
+     * devices from inheriting Xclipse control paths by model-name similarity.
+     */
+    public static boolean isA55GPU() {
+        if ($isA55GPU == null) {
+            boolean targetModel = "samsung".equalsIgnoreCase(Build.MANUFACTURER) &&
+                    "SM-A5560".equalsIgnoreCase(Build.MODEL);
+            $isA55GPU = targetModel &&
+                    RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_freq_table") &&
+                    RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_governor");
+        }
+        return $isA55GPU;
+    }
+
     public static boolean supported() {
-        return isAdrenoGPU() || isMaliGPU();
+        return isAdrenoGPU() || isMaliGPU() || isA55GPU();
     }
 
     public static boolean isAdrenoGPU() {
@@ -194,7 +229,9 @@ public class GpuUtils {
 
     private static String getGpuParamsDir() {
         if (gpuParamsDir == null) {
-            if (isAdrenoGPU()) {
+            if (isA55GPU()) {
+                gpuParamsDir = "/sys/kernel/gpu";
+            } else if (isAdrenoGPU()) {
                 gpuParamsDir = gpuParamsDirAdreno + "/devfreq";
             } else if (isMaliGPU()) {
                 gpuParamsDir = gpuParamsDirMali;
@@ -206,15 +243,25 @@ public class GpuUtils {
     }
 
     public static String[] getGovernors() {
+        if (isA55GPU()) {
+            return splitA55List(KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_available_governor'"));
+        }
         String g = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_governors");
         return g.isEmpty() ? (new String[]{}) : g.split("[ ]+");
     }
 
     public static String getMinFreq() {
+        if (isA55GPU()) {
+            return KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_min_clock'");
+        }
         return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/min_freq");
     }
 
     public static void setMinFreq(String value) {
+        if (isA55GPU()) {
+            setA55MinFreq(value);
+            return;
+        }
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 " + getGpuParamsDir() + "/min_freq;");
         commands.add("echo " + value + " > " + getGpuParamsDir() + "/min_freq;");
@@ -222,10 +269,17 @@ public class GpuUtils {
     }
 
     public static String getMaxFreq() {
+        if (isA55GPU()) {
+            return KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_max_clock'");
+        }
         return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/max_freq");
     }
 
     public static void setMaxFreq(String value) {
+        if (isA55GPU()) {
+            setA55MaxFreq(value);
+            return;
+        }
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 " + getGpuParamsDir() + "/max_freq;");
         commands.add("echo " + value + " > " + getGpuParamsDir() + "/max_freq;");
@@ -233,14 +287,103 @@ public class GpuUtils {
     }
 
     public static String getGovernor() {
+        if (isA55GPU()) {
+            return KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_governor'");
+        }
         return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/governor");
     }
 
     public static void setGovernor(String value) {
+        if (isA55GPU()) {
+            setA55Governor(value);
+            return;
+        }
         ArrayList<String> commands = new ArrayList<>();
         commands.add("chmod 0664 " + getGpuParamsDir() + "/governor;");
         commands.add("echo " + value + " > " + getGpuParamsDir() + "/governor;");
         KeepShellPublic.INSTANCE.doCmdSync(commands);
+    }
+
+    private static String getA55GpuNodePath(String nodeName) {
+        if ("gpu_min_clock".equals(nodeName)) return "/sys/kernel/gpu/gpu_min_clock";
+        if ("gpu_max_clock".equals(nodeName)) return "/sys/kernel/gpu/gpu_max_clock";
+        if ("gpu_governor".equals(nodeName)) return "/sys/kernel/gpu/gpu_governor";
+        return null;
+    }
+
+    public static boolean isA55NodeWritable(String nodeName) {
+        String path = getA55GpuNodePath(nodeName);
+        if (!isA55GPU() || path == null) return false;
+        String check = KeepShellPublic.INSTANCE.doCmdSync(
+                "if [ -e '" + path + "' ] && [ -w '" + path + "' ]; then echo __WRITABLE__; else echo __READ_ONLY__; fi"
+        );
+        return check.contains("__WRITABLE__");
+    }
+
+    private static boolean isValidA55Frequency(String value) {
+        if (value == null || !value.matches("[0-9]{1,12}")) return false;
+        for (String allowed : getAvailableFreqs()) {
+            if (value.equals(allowed)) return true;
+        }
+        return false;
+    }
+
+    private static boolean writeA55NodeVerified(String nodeName, String value) {
+        String path = getA55GpuNodePath(nodeName);
+        if (!isA55GPU() || path == null || value == null) return false;
+        if (!isA55NodeWritable(nodeName)) return false;
+
+        // Values are pre-validated against the live table or governor allow-list.
+        if (!value.matches("[A-Za-z0-9_-]{1,40}")) return false;
+
+        String command =
+                "p='" + path + "'; old=$(cat \"$p\" 2>/dev/null); " +
+                "if [ -z \"$old\" ] || [ ! -w \"$p\" ]; then echo __DENIED__; " +
+                "else printf '%s\\n' '" + value + "' > \"$p\" 2>/dev/null; " +
+                "new=$(cat \"$p\" 2>/dev/null); " +
+                "if [ \"$new\" = '" + value + "' ]; then echo __OK__; " +
+                "else printf '%s\\n' \"$old\" > \"$p\" 2>/dev/null; " +
+                "restored=$(cat \"$p\" 2>/dev/null); " +
+                "if [ \"$restored\" = \"$old\" ]; then echo __ROLLBACK_OK__; else echo __ROLLBACK_FAILED__; fi; fi; fi";
+        String result = KeepShellPublic.INSTANCE.doCmdSync(command);
+        return result.contains("__OK__");
+    }
+
+    public static boolean setA55MinFreq(String value) {
+        if (!isValidA55Frequency(value)) return false;
+        try {
+            long requested = Long.parseLong(value);
+            long currentMax = Long.parseLong(getMaxFreq().trim());
+            if (requested >= currentMax) return false;
+        } catch (Exception ex) {
+            return false;
+        }
+        return writeA55NodeVerified("gpu_min_clock", value);
+    }
+
+    public static boolean setA55MaxFreq(String value) {
+        if (!isValidA55Frequency(value)) return false;
+        try {
+            long requested = Long.parseLong(value);
+            long currentMin = Long.parseLong(getMinFreq().trim());
+            if (requested <= currentMin) return false;
+        } catch (Exception ex) {
+            return false;
+        }
+        return writeA55NodeVerified("gpu_max_clock", value);
+    }
+
+    public static boolean setA55Governor(String value) {
+        if (value == null || !value.matches("[A-Za-z0-9_-]{1,40}")) return false;
+        boolean allowed = false;
+        for (String governor : getGovernors()) {
+            if (value.equals(governor)) {
+                allowed = true;
+                break;
+            }
+        }
+        if (!allowed) return false;
+        return writeA55NodeVerified("gpu_governor", value);
     }
 
     // #region Adreno GPU Power Level
