@@ -46,6 +46,11 @@ open class ModeSwitcher {
             val config = Scene.context
                     .getSharedPreferences(SpfConfig.GLOBAL_SPF, Context.MODE_PRIVATE)
                     .getString(SpfConfig.GLOBAL_SPF_PROFILE_SOURCE, SOURCE_UNKNOWN)
+            if (DeviceBuildIdentity.current().isSamsungA5560() &&
+                    (config == SOURCE_SCENE_ACTIVE || config == SOURCE_SCENE_CONSERVATIVE ||
+                            config == SOURCE_SCENE_CUSTOM)) {
+                return config!!
+            }
             if (config == SOURCE_SCENE_CUSTOM || CpuConfigInstaller().insideConfigInstalled()) {
                 return config!!
             }
@@ -214,6 +219,16 @@ open class ModeSwitcher {
             val source = getCurrentSource()
             val isA55 = DeviceBuildIdentity.current().isSamsungA5560()
             val isStructuredCustomProfile = source == SOURCE_SCENE_CUSTOM
+            val isA55OfficialSource = source == SOURCE_SCENE_ACTIVE || source == SOURCE_SCENE_CONSERVATIVE
+            if (isA55 && isA55OfficialSource) {
+                if (com.omarea.library.hardware.A55OfficialModeAdapter.apply(mode)) {
+                    setCurrentPowercfg(mode)
+                } else {
+                    Log.w("Scene-A55", "Official mode failed A55 live hardware read-back: " + mode)
+                    Scene.toast("A55 模式套用失敗，硬體讀回驗證未通過。", android.widget.Toast.LENGTH_SHORT)
+                }
+                return this
+            }
             if (A55PolicySafety.isLegacyPowerConfigBlocked(isA55, isStructuredCustomProfile)) {
                 Log.w("Scene-A55", "Blocked unvalidated legacy profile source: $source")
                 Scene.toast("A55 已停用未驗證的舊版效能腳本；請使用結構化 CPU/GPU 設定。", android.widget.Toast.LENGTH_SHORT)
@@ -310,6 +325,10 @@ open class ModeSwitcher {
             return true
         } else {
             val source = getCurrentSource()
+            if (DeviceBuildIdentity.current().isSamsungA5560() &&
+                    (source == SOURCE_SCENE_ACTIVE || source == SOURCE_SCENE_CONSERVATIVE)) {
+                return com.omarea.library.hardware.A55OfficialModeAdapter.isSupported()
+            }
             when (source) {
                 SOURCE_SCENE_CUSTOM -> {
                     return allModeReplaced()
