@@ -1,6 +1,7 @@
 package com.omarea.library.shell;
 
 import com.omarea.common.shell.KeepShellPublic;
+import com.omarea.library.hardware.A55PolicySafety;
 import com.omarea.common.shell.KernelProrp;
 import com.omarea.model.CpuClusterStatus;
 import com.omarea.model.CpuStatus;
@@ -44,71 +45,47 @@ public class CpuFrequencyUtils {
             String policy = getA55PolicyPath(i);
             if (config == null || policy.isEmpty()) continue;
 
-            if (config.governor != null && config.governor.matches("[A-Za-z0-9_-]{1,40}")) {
-                commands.add(buildA55PolicyWrite(policy, "scaling_governor",
-                        config.governor, "scaling_available_governors"));
+            if (A55PolicySafety.isValidGovernor(config.governor)) {
+                addA55PolicyCommand(commands, policy, "scaling_governor",
+                        config.governor, "scaling_available_governors");
             }
 
-            // Respect the current min/max window and choose a safe write order.
-            // If a target would cross the opposite bound, do not emit the writes.
             String currentMin = KernelProrp.INSTANCE.getProp(policy + "/scaling_min_freq").trim();
             String currentMax = KernelProrp.INSTANCE.getProp(policy + "/scaling_max_freq").trim();
-            boolean minRequested = config.min_freq != null && config.min_freq.matches("[0-9]{1,12}");
-            boolean maxRequested = config.max_freq != null && config.max_freq.matches("[0-9]{1,12}");
             try {
                 long oldMin = Long.parseLong(currentMin);
                 long oldMax = Long.parseLong(currentMax);
-                long targetMin = minRequested ? Long.parseLong(config.min_freq) : oldMin;
-                long targetMax = maxRequested ? Long.parseLong(config.max_freq) : oldMax;
-
-                if (targetMin <= targetMax) {
-                    if (minRequested && maxRequested) {
-                        if (targetMin > oldMax) {
-                            commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
-                                    config.max_freq, "scaling_available_frequencies"));
-                            commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
-                                    config.min_freq, "scaling_available_frequencies"));
-                        } else if (targetMax < oldMin) {
-                            commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
-                                    config.min_freq, "scaling_available_frequencies"));
-                            commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
-                                    config.max_freq, "scaling_available_frequencies"));
-                        } else {
-                            commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
-                                    config.min_freq, "scaling_available_frequencies"));
-                            commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
-                                    config.max_freq, "scaling_available_frequencies"));
-                        }
-                    } else if (minRequested && targetMin <= oldMax) {
-                        commands.add(buildA55PolicyWrite(policy, "scaling_min_freq",
-                                config.min_freq, "scaling_available_frequencies"));
-                    } else if (maxRequested && targetMax >= oldMin) {
-                        commands.add(buildA55PolicyWrite(policy, "scaling_max_freq",
-                                config.max_freq, "scaling_available_frequencies"));
-                    }
+                String[] plan = A55PolicySafety.planFrequencyWrites(
+                        oldMin, oldMax, config.min_freq, config.max_freq);
+                for (String operation : plan) {
+                    int separator = operation.indexOf('=');
+                    if (separator <= 0 || separator == operation.length() - 1) continue;
+                    String node = operation.substring(0, separator);
+                    String value = operation.substring(separator + 1);
+                    addA55PolicyCommand(commands, policy, node, value,
+                            "scaling_available_frequencies");
                 }
             } catch (NumberFormatException ignored) {
-                // A missing/invalid live bound means no frequency write is safe.
+                // Missing/invalid live bounds mean no CPU frequency write is safe.
             }
         }
         return commands;
     }
 
+    private void addA55PolicyCommand(ArrayList<String> commands, String policy,
+                                     String node, String value, String allowNode) {
+        String command = buildA55PolicyWrite(policy, node, value, allowNode);
+        if (command != null && !command.isEmpty()) {
+            commands.add(command);
+        }
+    }
+
     /**
-     * Every write is allow-list checked and read back. A rejected or mismatched
-     * write restores the previous value. No chmod is attempted on sysfs.
+     * All values and paths pass through the pure Java 7 validator. The emitted
+     * shell command repeats allowlist and current-bound checks before writing.
      */
     private String buildA55PolicyWrite(String policy, String node, String value, String allowNode) {
-        return "p='" + policy + "'; v='" + value + "'; n='" + node + "'; a='" + allowNode + "'; " +
-                "if [ -r \"$p/$a\" ] && [ -w \"$p/$n\" ]; then " +
-                "av=$(cat \"$p/$a\" 2>/dev/null); case \" $av \" in *\" $v \"*) " +
-                "old=$(cat \"$p/$n\" 2>/dev/null); " +
-                "if printf '%s\\n' \"$v\" > \"$p/$n\" 2>/dev/null; then " +
-                "actual=$(cat \"$p/$n\" 2>/dev/null); " +
-                "if [ \"$actual\" = \"$v\" ]; then echo A55_WRITE_OK; " +
-                "else printf '%s\\n' \"$old\" > \"$p/$n\" 2>/dev/null; echo A55_WRITE_ROLLED_BACK; fi; " +
-                "else echo A55_WRITE_DENIED; fi;; *) echo A55_WRITE_UNSUPPORTED;; esac; " +
-                "else echo A55_NODE_UNAVAILABLE; fi";
+        return A55PolicySafety.buildCpuWriteCommand(policy, node, value, allowNode);
     }
 
     private File[] getA55PolicyDirectories() {
@@ -144,8 +121,9 @@ public class CpuFrequencyUtils {
         for (File policy : getA55PolicyDirectories()) {
             String related = KernelProrp.INSTANCE.getProp(
                     policy.getAbsolutePath() + "/related_cpus").trim();
-            if (!related.matches("[0-9]+([ ]+[0-9]+)*")) continue;
-            HashSet<String> actual = new HashSet<>(Arrays.asList(related.split("[ ]+")));
+            String[] normalized = A55PolicySafety.parseCpuList(related);
+            if (normalized.length == 0) continue;
+            HashSet<String> actual = new HashSet<>(Arrays.asList(normalized));
             if (expected.equals(actual)) return policy.getAbsolutePath();
         }
         return "";
@@ -170,7 +148,8 @@ public class CpuFrequencyUtils {
         String[] tokens = value.split("\\s+");
         ArrayList<String> valid = new ArrayList<>();
         for (String token : tokens) {
-            if (numeric ? token.matches("[0-9]{1,12}") : token.matches("[A-Za-z0-9_-]{1,40}")) {
+            if (numeric ? A55PolicySafety.isValidFrequency(token)
+                    : A55PolicySafety.isValidGovernor(token)) {
                 valid.add(token);
             }
         }
@@ -193,23 +172,8 @@ public class CpuFrequencyUtils {
     private void writeA55PolicyValue(Integer cluster, String node, String value, boolean frequency) {
         String policy = getA55PolicyPath(cluster);
         if (policy.isEmpty() || value == null) return;
-        if (frequency ? !value.matches("[0-9]{1,12}") : !value.matches("[A-Za-z0-9_-]{1,40}")) return;
-        if (frequency) {
-            try {
-                long requested = Long.parseLong(value);
-                String opposite = node.equals("scaling_min_freq")
-                        ? KernelProrp.INSTANCE.getProp(policy + "/scaling_max_freq").trim()
-                        : KernelProrp.INSTANCE.getProp(policy + "/scaling_min_freq").trim();
-                long bound = Long.parseLong(opposite);
-                if ((node.equals("scaling_min_freq") && requested > bound) ||
-                        (node.equals("scaling_max_freq") && requested < bound)) {
-                    android.util.Log.w("Scene4-A55", "CPU frequency limit rejected: " + node);
-                    return;
-                }
-            } catch (NumberFormatException ignored) {
-                return;
-            }
-        }
+        if (frequency ? !A55PolicySafety.isValidFrequency(value)
+                : !A55PolicySafety.isValidGovernor(value)) return;
         String allowNode = frequency ? "scaling_available_frequencies" : "scaling_available_governors";
         String command = buildA55PolicyWrite(policy, node, value, allowNode);
         String result = KeepShellPublic.INSTANCE.doCmdSync(command);
@@ -579,8 +543,9 @@ public class CpuFrequencyUtils {
                 cpuClusterInfo = new ArrayList<>();
                 for (File policy : getA55PolicyDirectories()) {
                     String related = KernelProrp.INSTANCE.getProp(policy.getAbsolutePath() + "/related_cpus").trim();
-                    if (related.matches("[0-9]+([ ]+[0-9]+)*")) {
-                        cpuClusterInfo.add(related.split("[ ]+"));
+                    String[] normalized = A55PolicySafety.parseCpuList(related);
+                    if (normalized.length > 0) {
+                        cpuClusterInfo.add(normalized);
                     }
                 }
             }
