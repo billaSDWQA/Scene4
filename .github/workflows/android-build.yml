@@ -25,13 +25,11 @@ jobs:
   assemble-debug:
     runs-on: ubuntu-latest
     timeout-minutes: 35
-    env:
-      # Use an isolated SDK: the runner's preinstalled preview packages expose
-      # metadata (e.g. revision 37.1) that the project's legacy AGP 4.1 parser
-      # cannot read.
-      ANDROID_HOME: ${{ runner.temp }}/scene4-android-sdk
-      ANDROID_SDK_ROOT: ${{ runner.temp }}/scene4-android-sdk
     steps:
+      - name: Set isolated Android SDK path
+        run: |
+          echo "ANDROID_HOME=$RUNNER_TEMP/scene4-android-sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$RUNNER_TEMP/scene4-android-sdk" >> "$GITHUB_ENV"
       - name: Checkout
         uses: actions/checkout@v4
 
