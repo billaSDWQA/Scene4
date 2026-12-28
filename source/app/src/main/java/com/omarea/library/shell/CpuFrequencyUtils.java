@@ -144,7 +144,7 @@ public class CpuFrequencyUtils {
         for (File policy : getA55PolicyDirectories()) {
             String related = KernelProrp.INSTANCE.getProp(
                     policy.getAbsolutePath() + "/related_cpus").trim();
-            if (related.isEmpty()) continue;
+            if (!related.matches("[0-9]+([ ]+[0-9]+)*")) continue;
             HashSet<String> actual = new HashSet<>(Arrays.asList(related.split("[ ]+")));
             if (expected.equals(actual)) return policy.getAbsolutePath();
         }
@@ -532,7 +532,9 @@ public class CpuFrequencyUtils {
                 cpuClusterInfo = new ArrayList<>();
                 for (File policy : getA55PolicyDirectories()) {
                     String related = KernelProrp.INSTANCE.getProp(policy.getAbsolutePath() + "/related_cpus").trim();
-                    if (!related.isEmpty()) cpuClusterInfo.add(related.split("[ ]+"));
+                    if (related.matches("[0-9]+([ ]+[0-9]+)*")) {
+                        cpuClusterInfo.add(related.split("[ ]+"));
+                    }
                 }
             }
             return cpuClusterInfo;
