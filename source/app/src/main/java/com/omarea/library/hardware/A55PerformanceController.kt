@@ -150,6 +150,15 @@ class A55PerformanceController(context: Context) {
 
     fun restoreBaseline(): Boolean {
         val raw = prefs.getString(KEY_BASELINE, null) ?: return true
+        val savedBoot = prefs.getString(KEY_BASELINE_BOOT, null)
+        val currentBoot = currentBootId()
+        if (savedBoot.isNullOrBlank() || currentBoot.isNullOrBlank() || savedBoot != currentBoot) {
+            // Sysfs settings reset on reboot; never replay a stale pre-reboot snapshot.
+            prefs.edit().remove(KEY_BASELINE).remove(KEY_BASELINE_BOOT).apply()
+            lastMode = null
+            thermalStage = 0
+            return true
+        }
         var ok = true
         val lines = raw.split('\n')
         lines.forEach { line ->
@@ -210,7 +219,7 @@ class A55PerformanceController(context: Context) {
             }
         }
         if (ok) {
-            prefs.edit().remove(KEY_BASELINE).apply()
+            prefs.edit().remove(KEY_BASELINE).remove(KEY_BASELINE_BOOT).apply()
             lastMode = null
             thermalStage = 0
         }
@@ -218,7 +227,12 @@ class A55PerformanceController(context: Context) {
     }
 
     private fun captureBaselineIfNeeded(): Boolean {
-        if (prefs.contains(KEY_BASELINE)) return true
+        val currentBoot = currentBootId()
+        if (prefs.contains(KEY_BASELINE)) {
+            if (!currentBoot.isNullOrBlank() && prefs.getString(KEY_BASELINE_BOOT, null) == currentBoot) return true
+            prefs.edit().remove(KEY_BASELINE).remove(KEY_BASELINE_BOOT).apply()
+        }
+        if (currentBoot.isNullOrBlank()) return false
         val clusters = cpu.clusterInfo
         if (clusters.isEmpty()) return false
         val rows = ArrayList<String>()
@@ -291,11 +305,17 @@ class A55PerformanceController(context: Context) {
         return "MemAvailable=${available ?: "?"} kB; PSI=${psi ?: "unavailable"}; ZRAM mm_stat=${zram.ifBlank { "unavailable" }}"
     }
 
+    private fun currentBootId(): String? = try {
+        KeepShellPublic.doCmdSync("cat /proc/sys/kernel/random/boot_id 2>/dev/null").trim()
+            .takeIf { it.matches(Regex("[0-9a-fA-F-]{20,50}")) }
+    } catch (_: Exception) { null }
+
     private fun result(ok: Boolean, mode: Mode, temp: Double?, load: Double?, gpu: String, memory: String, message: String) =
         TickResult(ok, mode, temp, load, gpu, memory, message)
 
     companion object {
         private const val PREFS = "a55_adaptive_controller"
         private const val KEY_BASELINE = "baseline_v1"
+        private const val KEY_BASELINE_BOOT = "baseline_boot_id"
     }
 }
