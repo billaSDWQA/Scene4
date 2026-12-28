@@ -235,7 +235,7 @@ public final class A55PolicySafety {
                                                    String boundNode, String comparator) {
         command.append("bound=$(cat \"$p/").append(boundNode).append("\" 2>/dev/null); ");
         command.append("case \"$bound\" in ''|*[!0-9]*) echo A55_WRITE_BOUND_INVALID;; *) ");
-        command.append("if [ \"\${#bound}\" -le 12 ] && [ \"$v\" ")
+        command.append("if [ \"${#bound}\" -le 12 ] && [ \"$v\" ")
                 .append(comparator).append(" \"$bound\" ]; then ");
         appendWriteTransaction(command, true);
         command.append("; else echo A55_WRITE_RANGE_REJECTED; fi;; esac; ");
@@ -287,7 +287,7 @@ public final class A55PolicySafety {
         if (boundPath != null) {
             command.append("bound=$(cat '").append(boundPath).append("' 2>/dev/null); ");
             command.append("case \"$bound\" in ''|*[!0-9]*) echo A55_GPU_WRITE_BOUND_INVALID;; *) ");
-            command.append("if [ \"\${#bound}\" -le 12 ] && [ \"$v\" ")
+            command.append("if [ \"${#bound}\" -le 12 ] && [ \"$v\" ")
                     .append(comparator).append(" \"$bound\" ]; then ");
         }
 
