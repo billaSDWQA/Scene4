@@ -262,17 +262,37 @@ public class GpuUtils {
                 KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_available_governor'"));
         if (frequencies.length == 0 || governors.length == 0) return false;
 
-        // Reject error strings and non-numeric telemetry/limits. This prevents
-        // the official UI from exposing selectors backed by unreadable nodes.
-        String[] numericNodes = new String[] {
-                "gpu_min_clock", "gpu_max_clock", "gpu_clock"
-        };
-        for (String node : numericNodes) {
-            String value = KeepShellPublic.INSTANCE.doCmdSync(
-                    "cat '" + root + node + "'").trim();
-            if (!value.matches("[0-9]{1,12}")) return false;
+        // Validate the live control window and selected governor against the
+        // driver's own allowlists before exposing Scene's GPU controls.
+        String min = KeepShellPublic.INSTANCE.doCmdSync(
+                "cat '" + root + "gpu_min_clock'").trim();
+        String max = KeepShellPublic.INSTANCE.doCmdSync(
+                "cat '" + root + "gpu_max_clock'").trim();
+        String current = KeepShellPublic.INSTANCE.doCmdSync(
+                "cat '" + root + "gpu_clock'").trim();
+        String selectedGovernor = KeepShellPublic.INSTANCE.doCmdSync(
+                "cat '" + root + "gpu_governor'").trim();
+        if (!min.matches("[0-9]{1,12}") || !max.matches("[0-9]{1,12}") ||
+                !current.matches("[0-9]{1,12}") ||
+                !frequenciesContains(frequencies, min) ||
+                !frequenciesContains(frequencies, max) ||
+                !governorsContains(governors, selectedGovernor)) return false;
+        try {
+            if (Long.parseLong(min) >= Long.parseLong(max)) return false;
+        } catch (NumberFormatException invalidWindow) {
+            return false;
         }
         return true;
+    }
+
+    private static boolean frequenciesContains(String[] values, String target) {
+        for (String value : values) if (target.equals(value)) return true;
+        return false;
+    }
+
+    private static boolean governorsContains(String[] values, String target) {
+        for (String value : values) if (target.equals(value)) return true;
+        return false;
     }
 
     public static boolean supported() {
