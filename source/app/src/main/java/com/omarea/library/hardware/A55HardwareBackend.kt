@@ -228,6 +228,19 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             probe_node /sys/devices/soc0/family
             probe_node /sys/devices/soc0/soc_id
 
+            # Device-tree DDR type is binary; emit its hexadecimal value safely.
+            DDR_TYPE_PATH='/proc/device-tree/memory/ddr_device_type'
+            printf '__NODE_BEGIN__%s (hex)\\n' "${DDR_TYPE_PATH}"
+            if [ -e "${DDR_TYPE_PATH}" ]; then
+                printf '__NODE_EXISTS__1\\n'
+                [ -r "${DDR_TYPE_PATH}" ] && printf '__NODE_READABLE__1\\n'
+                [ -w "${DDR_TYPE_PATH}" ] && printf '__NODE_WRITABLE__1\\n'
+                printf '__NODE_VALUE_BEGIN__\\n'
+                od -An -tx "${DDR_TYPE_PATH}" 2>/dev/null
+                printf '__NODE_VALUE_END__\\n'
+            fi
+            printf '__NODE_END__\\n'
+
             printf '__CPU_STAT_FIRST_BEGIN__\n'
             grep '^cpu' /proc/stat 2>/dev/null
             printf '__CPU_STAT_FIRST_END__\n'

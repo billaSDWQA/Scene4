@@ -63,3 +63,9 @@ The writable field means only that the current process's access check reports wr
 - The formatter reads the live `gpu_freq_table` and selects Hz, kHz, or MHz scaling from the table's numeric range before returning a MHz value.
 - If the table is missing or its unit cannot be identified, the UI shows an unknown marker rather than silently truncating digits.
 - All other GPU families keep the original Scene4 frequency formatting path unchanged.
+
+
+## DDR identity
+
+- Added an optional read-only hexadecimal probe for `/proc/device-tree/memory/ddr_device_type`, using `od` so the binary device-tree value is not sent through raw `cat`.
+- The value is preserved as raw hexadecimal. It is not mapped to a DDR generation until the A55 device-tree encoding is verified on the actual phone.
