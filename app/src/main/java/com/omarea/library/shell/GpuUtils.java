@@ -20,8 +20,10 @@ public class GpuUtils {
     private static boolean kgsGM = true;
     private static Boolean $isAdrenoGPU = null;
     private static Boolean $isMaliGPU = null;
+    private static Boolean $isSamsungGPU = null;
     private static String gpuParamsDirAdreno = "/sys/class/kgsl/kgsl-3d0";
     private static String gpuParamsDirMali = "/sys/class/devfreq/gpufreq";
+    private static String gpuParamsDirSamsung = "/sys/kernel/gpu";
     private static String gpuParamsDir = null;
 
     private static boolean isMTK() {
@@ -55,7 +57,7 @@ public class GpuUtils {
 
     public static String getGpuFreq() {
         if (GPU_FREQ_CMD == null) {
-            String path1 = getGpuParamsDir() + "/cur_freq"; // 骁龙
+            String path1 = isSamsungGPU() ? "/sys/kernel/gpu/gpu_clock" : getGpuParamsDir() + "/cur_freq"; // A55 / Samsung or Adreno
             String path2 = "/sys/kernel/gpu/gpu_clock";
             String path3 = "/sys/kernel/debug/ged/hal/current_freqency"; // 天玑820
             String path4 = "/sys/kernel/ged/hal/current_freqency"; // 天玑1200
@@ -122,7 +124,11 @@ public class GpuUtils {
     }
 
     public static String[] getAvailableFreqs() {
-        String freqs = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_frequencies");
+        if (isSamsungGPU()) {
+            // Verified on Galaxy A55; values are kHz.
+            return new String[]{"450000", "544000", "648000", "750000", "864000", "960000", "1025000", "1152000", "1300000"};
+        }
+        String freqs = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_frequencies").trim();
         return freqs.isEmpty() ? (new String[]{}) : freqs.split("[ ]+");
     }
 
@@ -138,7 +144,18 @@ public class GpuUtils {
     }
 
     public static boolean supported() {
-        return isAdrenoGPU() || isMaliGPU();
+        return isAdrenoGPU() || isMaliGPU() || isSamsungGPU();
+    }
+
+    public static boolean isSamsungGPU() {
+        if ($isSamsungGPU == null) {
+            File dir = new File(gpuParamsDirSamsung);
+            $isSamsungGPU = dir.exists()
+                    && new File(dir, "gpu_min_clock").exists()
+                    && new File(dir, "gpu_max_clock").exists()
+                    && new File(dir, "gpu_governor").exists();
+        }
+        return $isSamsungGPU;
     }
 
     public static boolean isAdrenoGPU() {
@@ -159,6 +176,8 @@ public class GpuUtils {
         if (gpuParamsDir == null) {
             if (isAdrenoGPU()) {
                 gpuParamsDir = gpuParamsDirAdreno + "/devfreq";
+            } else if (isSamsungGPU()) {
+                gpuParamsDir = gpuParamsDirSamsung;
             } else if (isMaliGPU()) {
                 gpuParamsDir = gpuParamsDirMali;
             } else {
@@ -168,42 +187,90 @@ public class GpuUtils {
         return gpuParamsDir;
     }
 
+    private static String getMinFreqPath() {
+        return isSamsungGPU() ? gpuParamsDirSamsung + "/gpu_min_clock" : getGpuParamsDir() + "/min_freq";
+    }
+
+    private static String getMaxFreqPath() {
+        return isSamsungGPU() ? gpuParamsDirSamsung + "/gpu_max_clock" : getGpuParamsDir() + "/max_freq";
+    }
+
+    private static String getGovernorPath() {
+        return isSamsungGPU() ? gpuParamsDirSamsung + "/gpu_governor" : getGpuParamsDir() + "/governor";
+    }
+
+    private static String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    private static String buildVerifiedWriteCommand(String path, String value) {
+        String quotedPath = shellQuote(path);
+        String quotedValue = shellQuote(value.trim());
+        return "if [ -e " + quotedPath + " ] && [ -w " + quotedPath + " ]; then printf '%s\\n' " + quotedValue + " > " + quotedPath + " && [ \"$(cat " + quotedPath + ")\" = " + quotedValue + " ]; fi";
+    }
+
+    private static boolean writeAndVerify(String path, String value) {
+        if (value == null || !new File(path).exists()) {
+            return false;
+        }
+        String quotedPath = shellQuote(path);
+        String quotedValue = shellQuote(value.trim());
+        String command = "if [ -e " + quotedPath + " ] && [ -w " + quotedPath + " ]; then printf '%s\\n' " + quotedValue + " > " + quotedPath + " && cat " + quotedPath + "; fi";
+        String readBack = KeepShellPublic.INSTANCE.doCmdSync(command).trim();
+        return value.trim().equals(readBack);
+    }
+
     public static String[] getGovernors() {
-        String g = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_governors");
+        if (isSamsungGPU()) {
+            return new String[]{"conservative"};
+        }
+        String g = KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/available_governors").trim();
         return g.isEmpty() ? (new String[]{}) : g.split("[ ]+");
     }
 
     public static String getMinFreq() {
-        return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/min_freq");
+        return KernelProrp.INSTANCE.getProp(getMinFreqPath());
     }
 
     public static void setMinFreq(String value) {
-        ArrayList<String> commands = new ArrayList<>();
-        commands.add("chmod 0664 " + getGpuParamsDir() + "/min_freq;");
-        commands.add("echo " + value + " > " + getGpuParamsDir() + "/min_freq;");
-        KeepShellPublic.INSTANCE.doCmdSync(commands);
+        if (isSamsungGPU()) {
+            writeAndVerify(getMinFreqPath(), value);
+        } else {
+            ArrayList<String> commands = new ArrayList<>();
+            commands.add("chmod 0664 " + getMinFreqPath() + ";");
+            commands.add("echo " + value + " > " + getMinFreqPath() + ";");
+            KeepShellPublic.INSTANCE.doCmdSync(commands);
+        }
     }
 
     public static String getMaxFreq() {
-        return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/max_freq");
+        return KernelProrp.INSTANCE.getProp(getMaxFreqPath());
     }
 
     public static void setMaxFreq(String value) {
-        ArrayList<String> commands = new ArrayList<>();
-        commands.add("chmod 0664 " + getGpuParamsDir() + "/max_freq;");
-        commands.add("echo " + value + " > " + getGpuParamsDir() + "/max_freq;");
-        KeepShellPublic.INSTANCE.doCmdSync(commands);
+        if (isSamsungGPU()) {
+            writeAndVerify(getMaxFreqPath(), value);
+        } else {
+            ArrayList<String> commands = new ArrayList<>();
+            commands.add("chmod 0664 " + getMaxFreqPath() + ";");
+            commands.add("echo " + value + " > " + getMaxFreqPath() + ";");
+            KeepShellPublic.INSTANCE.doCmdSync(commands);
+        }
     }
 
     public static String getGovernor() {
-        return KernelProrp.INSTANCE.getProp(getGpuParamsDir() + "/governor");
+        return KernelProrp.INSTANCE.getProp(getGovernorPath());
     }
 
     public static void setGovernor(String value) {
-        ArrayList<String> commands = new ArrayList<>();
-        commands.add("chmod 0664 " + getGpuParamsDir() + "/governor;");
-        commands.add("echo " + value + " > " + getGpuParamsDir() + "/governor;");
-        KeepShellPublic.INSTANCE.doCmdSync(commands);
+        if (isSamsungGPU()) {
+            writeAndVerify(getGovernorPath(), value);
+        } else {
+            ArrayList<String> commands = new ArrayList<>();
+            commands.add("chmod 0664 " + getGovernorPath() + ";");
+            commands.add("echo " + value + " > " + getGovernorPath() + ";");
+            KeepShellPublic.INSTANCE.doCmdSync(commands);
+        }
     }
 
     // #region Adreno GPU Power Level
@@ -257,6 +324,18 @@ public class GpuUtils {
 
     public static ArrayList<String> buildSetAdrenoGPUParams(CpuStatus cpuState) {
         ArrayList<String> commands = new ArrayList<>();
+        if (isSamsungGPU()) {
+            if (!cpuState.adrenoGovernor.equals("")) {
+                commands.add(buildVerifiedWriteCommand(getGovernorPath(), cpuState.adrenoGovernor));
+            }
+            if (!cpuState.adrenoMinFreq.equals("")) {
+                commands.add(buildVerifiedWriteCommand(getMinFreqPath(), cpuState.adrenoMinFreq));
+            }
+            if (!cpuState.adrenoMaxFreq.equals("")) {
+                commands.add(buildVerifiedWriteCommand(getMaxFreqPath(), cpuState.adrenoMaxFreq));
+            }
+            return commands;
+        }
         // governor
         if (!cpuState.adrenoGovernor.equals("")) {
             commands.add("chmod 0664 " + getGpuParamsDir() + "/governor;");

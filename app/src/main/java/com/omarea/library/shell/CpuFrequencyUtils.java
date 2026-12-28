@@ -41,15 +41,49 @@ public class CpuFrequencyUtils {
         return "";
     }
 
+    // Prefer policy nodes on modern kernels; retain the original per-core path as fallback.
+    private String getCpuNodePath(String core, String node) {
+        String policyPath = "/sys/devices/system/cpu/cpufreq/policy" + core + "/" + node;
+        if (new File(policyPath).exists()) {
+            return policyPath;
+        }
+        return ("/sys/devices/system/cpu/cpu0/cpufreq/" + node).replace("cpu0", "cpu" + core);
+    }
+
+    private boolean hasPolicyCpuNode(String core, String node) {
+        return new File("/sys/devices/system/cpu/cpufreq/policy" + core + "/" + node).exists();
+    }
+
+    private String shellQuote(String value) {
+        return "'" + value.replace("'", "'\\''") + "'";
+    }
+
+    private boolean writePolicyValueAndVerify(String path, String value) {
+        if (!new File(path).exists() || value == null) {
+            return false;
+        }
+        String quotedPath = shellQuote(path);
+        String quotedValue = shellQuote(value.trim());
+        String command = "if [ -e " + quotedPath + " ] && [ -w " + quotedPath + " ]; then printf '%s\\n' " + quotedValue + " > " + quotedPath + " && cat " + quotedPath + "; fi";
+        String readBack = KeepShellPublic.INSTANCE.doCmdSync(command).trim();
+        return value.trim().equals(readBack);
+    }
+
+    private String buildPolicyWriteCommand(String path, String value) {
+        String quotedPath = shellQuote(path);
+        String quotedValue = shellQuote(value.trim());
+        return "if [ -e " + quotedPath + " ] && [ -w " + quotedPath + " ]; then printf '%s\\n' " + quotedValue + " > " + quotedPath + " && [ \"$(cat " + quotedPath + ")\" = " + quotedValue + " ]; fi";
+    }
+
     public String[] getAvailableFrequencies(Integer cluster) {
         if (cluster >= getClusterInfo().size()) {
             return new String[]{};
         }
-        String cpu = "cpu" + getClusterInfo().get(cluster)[0];
+        String core = getClusterInfo().get(cluster)[0];
         String[] frequencies;
-        String scaling_available_freq = cpufreq_sys_dir + "scaling_available_frequencies";
-        if (new File(scaling_available_freq.replace("cpu0", cpu)).exists()) {
-            frequencies = KernelProrp.INSTANCE.getProp(scaling_available_freq.replace("cpu0", cpu)).split("[ ]+");
+        String scaling_available_freq = getCpuNodePath(core, "scaling_available_frequencies");
+        if (new File(scaling_available_freq).exists()) {
+            frequencies = KernelProrp.INSTANCE.getProp(scaling_available_freq).split("[ ]+");
             return frequencies;
         } else if (new File("/sys/devices/system/cpu/cpufreq/mp-cpufreq/cluster" + cluster + "_freq_table").exists()) {
             frequencies = KernelProrp.INSTANCE.getProp("/sys/devices/system/cpu/cpufreq/mp-cpufreq/cluster" + cluster + "_freq_table")
@@ -64,12 +98,12 @@ public class CpuFrequencyUtils {
         if (cluster >= getClusterInfo().size()) {
             return "";
         }
-        String cpu = "cpu" + getClusterInfo().get(cluster)[0];
-        return KernelProrp.INSTANCE.getProp(scaling_max_freq.replace("cpu0", cpu));
+        String core = getClusterInfo().get(cluster)[0];
+        return KernelProrp.INSTANCE.getProp(getCpuNodePath(core, "scaling_max_freq"));
     }
 
     public String getCurrentMaxFrequency(String core) {
-        return KernelProrp.INSTANCE.getProp(scaling_max_freq.replace("cpu0", core));
+        return KernelProrp.INSTANCE.getProp(getCpuNodePath(core.replace("cpu", ""), "scaling_max_freq"));
     }
 
     public String getCurrentFrequency(Integer cluster) {
@@ -77,45 +111,46 @@ public class CpuFrequencyUtils {
             return "";
         }
 
-        String cpu = "cpu" + getClusterInfo().get(cluster)[0];
-        return getCpuFreqValue(scaling_cur_freq.replace("cpu0", cpu));
+        String core = getClusterInfo().get(cluster)[0];
+        return getCpuFreqValue(getCpuNodePath(core, "scaling_cur_freq"));
     }
 
     public String getCurrentFrequency(String cpu) {
-        return getCpuFreqValue(scaling_cur_freq.replace("cpu0", cpu));
+        return getCpuFreqValue(getCpuNodePath(cpu.replace("cpu", ""), "scaling_cur_freq"));
     }
 
     public String getCurrentMinFrequency(Integer cluster) {
         if (cluster >= getClusterInfo().size()) {
             return "";
         }
-        String cpu = "cpu" + getClusterInfo().get(cluster)[0];
-        return KernelProrp.INSTANCE.getProp(scaling_min_freq.replace("cpu0", cpu));
+        String core = getClusterInfo().get(cluster)[0];
+        return KernelProrp.INSTANCE.getProp(getCpuNodePath(core, "scaling_min_freq"));
     }
 
     public String getCurrentMinFrequency(String core) {
-        return KernelProrp.INSTANCE.getProp(scaling_min_freq.replace("cpu0", core));
+        return KernelProrp.INSTANCE.getProp(getCpuNodePath(core.replace("cpu", ""), "scaling_min_freq"));
     }
 
     public String[] getAvailableGovernors(Integer cluster) {
         if (cluster >= getClusterInfo().size()) {
             return new String[]{};
         }
-        String cpu = "cpu" + getClusterInfo().get(cluster)[0];
-        String scaling_available_governors = cpufreq_sys_dir + "scaling_available_governors";
-        return KernelProrp.INSTANCE.getProp(scaling_available_governors.replace("cpu0", cpu)).split("[ ]+");
+        String core = getClusterInfo().get(cluster)[0];
+        String scaling_available_governors = getCpuNodePath(core, "scaling_available_governors");
+        String governors = KernelProrp.INSTANCE.getProp(scaling_available_governors).trim();
+        return governors.isEmpty() ? new String[]{} : governors.split("[ ]+");
     }
 
     public String getCurrentScalingGovernor(Integer cluster) {
         if (cluster >= getClusterInfo().size()) {
             return "";
         }
-        String cpu = "cpu" + getClusterInfo().get(cluster)[0];
-        return KernelProrp.INSTANCE.getProp(scaling_governor.replace("cpu0", cpu));
+        String core = getClusterInfo().get(cluster)[0];
+        return KernelProrp.INSTANCE.getProp(getCpuNodePath(core, "scaling_governor"));
     }
 
     private String getCurrentScalingGovernor(String core) {
-        return KernelProrp.INSTANCE.getProp(scaling_governor.replace("cpu0", core));
+        return KernelProrp.INSTANCE.getProp(getCpuNodePath(core.replace("cpu", ""), "scaling_governor"));
     }
 
     public HashMap<String, String> getCurrentScalingGovernorParams(Integer cluster) {
@@ -146,6 +181,10 @@ public class CpuFrequencyUtils {
             KeepShellPublic.INSTANCE.doCmdSync(stringBuilder);
         } else {
             String[] cores = getClusterInfo().get(cluster);
+            if (cores.length > 0 && hasPolicyCpuNode(cores[0], "scaling_min_freq")) {
+                writePolicyValueAndVerify(getCpuNodePath(cores[0], "scaling_min_freq"), minFrequency);
+                return;
+            }
             ArrayList<String> commands = new ArrayList<>();
             if (minFrequency != null) {
                 for (String core : cores) {
@@ -196,6 +235,10 @@ public class CpuFrequencyUtils {
             KeepShellPublic.INSTANCE.doCmdSync(stringBuilder);
         } else {
             String[] cores = getClusterInfo().get(cluster);
+            if (cores.length > 0 && hasPolicyCpuNode(cores[0], "scaling_max_freq")) {
+                writePolicyValueAndVerify(getCpuNodePath(cores[0], "scaling_max_freq"), maxFrequency);
+                return;
+            }
             ArrayList<String> commands = new ArrayList<>();
             if (maxFrequency != null) {
                 commands.add("chmod 0664 /sys/module/msm_performance/parameters/cpu_max_freq");
@@ -220,6 +263,10 @@ public class CpuFrequencyUtils {
         }
 
         String[] cores = getClusterInfo().get(cluster);
+        if (cores.length > 0 && hasPolicyCpuNode(cores[0], "scaling_governor")) {
+            writePolicyValueAndVerify(getCpuNodePath(cores[0], "scaling_governor"), governor);
+            return;
+        }
         ArrayList<String> commands = new ArrayList<>();
         if (governor != null) {
             for (String core : cores) {
@@ -338,17 +385,33 @@ public class CpuFrequencyUtils {
             int cores = 0;
             cpuClusterInfo = new ArrayList<>();
             ArrayList<String> clusters = new ArrayList<>();
-            while (true) {
-                File file = new File("/sys/devices/system/cpu/cpu0/cpufreq/related_cpus".replace("cpu0", "cpu" + cores));
-                if (file.exists()) {
-                    String relatedCpus = KernelProrp.INSTANCE.getProp("/sys/devices/system/cpu/cpu0/cpufreq/related_cpus".replace("cpu0", "cpu" + cores)).trim();
+
+            // Modern kernels expose one cpufreq policy per cluster (for example policy0/policy4).
+            for (int core = 0; core < getCoreCount(); core++) {
+                String relatedPath = "/sys/devices/system/cpu/cpufreq/policy" + core + "/related_cpus";
+                if (new File(relatedPath).exists()) {
+                    String relatedCpus = KernelProrp.INSTANCE.getProp(relatedPath).trim();
                     if (!clusters.contains(relatedCpus) && !relatedCpus.isEmpty()) {
                         clusters.add(relatedCpus);
                     }
-                } else {
-                    break;
                 }
-                cores++;
+            }
+
+            // Keep original per-core discovery for devices without policy nodes.
+            if (clusters.isEmpty()) {
+                while (true) {
+                    String relatedPath = "/sys/devices/system/cpu/cpu0/cpufreq/related_cpus".replace("cpu0", "cpu" + cores);
+                    File file = new File(relatedPath);
+                    if (file.exists()) {
+                        String relatedCpus = KernelProrp.INSTANCE.getProp(relatedPath).trim();
+                        if (!clusters.contains(relatedCpus) && !relatedCpus.isEmpty()) {
+                            clusters.add(relatedCpus);
+                        }
+                    } else {
+                        break;
+                    }
+                    cores++;
+                }
             }
             for (int i = 0; i < clusters.size(); i++) {
                 cpuClusterInfo.add(clusters.get(i).split("[ ]+"));
@@ -430,25 +493,37 @@ public class CpuFrequencyUtils {
                                 continue;
                             }
                             String core = cores[0];
-                            // for (String core : cores) {
-                            if (config.governor != null && !config.governor.isEmpty()) {
-                                commands.add("chmod 0755 " + scaling_governor.replace("cpu0", "cpu" + core));
-                                commands.add("echo " + config.governor + " > " + scaling_governor.replace("cpu0", "cpu" + core));
-                            }
-                            commands.add("chmod 0664 /sys/module/msm_performance/parameters/cpu_max_freq");
-                            StringBuilder stringBuilder = new StringBuilder();
-                            if (config.max_freq != null && !config.max_freq.isEmpty()) {
-                                commands.add("chmod 0664 " + scaling_max_freq.replace("cpu0", "cpu" + core));
-                                commands.add("echo " + config.max_freq + " > " + scaling_max_freq.replace("cpu0", "cpu" + core));
-                                stringBuilder.append(core);
-                                stringBuilder.append(":");
-                                stringBuilder.append(config.max_freq);
-                                stringBuilder.append(" ");
-                            }
-                            commands.add("echo " + stringBuilder.toString() + "> /sys/module/msm_performance/parameters/cpu_max_freq");
-                            if (config.min_freq != null && !config.min_freq.isEmpty()) {
-                                commands.add("chmod 0664 " + scaling_min_freq.replace("cpu0", "cpu" + core));
-                                commands.add("echo " + config.min_freq + " > " + scaling_min_freq.replace("cpu0", "cpu" + core));
+                            if (hasPolicyCpuNode(core, "scaling_min_freq")) {
+                                if (config.governor != null && !config.governor.isEmpty()) {
+                                    commands.add(buildPolicyWriteCommand(getCpuNodePath(core, "scaling_governor"), config.governor));
+                                }
+                                if (config.max_freq != null && !config.max_freq.isEmpty()) {
+                                    commands.add(buildPolicyWriteCommand(getCpuNodePath(core, "scaling_max_freq"), config.max_freq));
+                                }
+                                if (config.min_freq != null && !config.min_freq.isEmpty()) {
+                                    commands.add(buildPolicyWriteCommand(getCpuNodePath(core, "scaling_min_freq"), config.min_freq));
+                                }
+                            } else {
+                                // Original per-core / Qualcomm interface for non-policy devices.
+                                if (config.governor != null && !config.governor.isEmpty()) {
+                                    commands.add("chmod 0755 " + scaling_governor.replace("cpu0", "cpu" + core));
+                                    commands.add("echo " + config.governor + " > " + scaling_governor.replace("cpu0", "cpu" + core));
+                                }
+                                commands.add("chmod 0664 /sys/module/msm_performance/parameters/cpu_max_freq");
+                                StringBuilder stringBuilder = new StringBuilder();
+                                if (config.max_freq != null && !config.max_freq.isEmpty()) {
+                                    commands.add("chmod 0664 " + scaling_max_freq.replace("cpu0", "cpu" + core));
+                                    commands.add("echo " + config.max_freq + " > " + scaling_max_freq.replace("cpu0", "cpu" + core));
+                                    stringBuilder.append(core);
+                                    stringBuilder.append(":");
+                                    stringBuilder.append(config.max_freq);
+                                    stringBuilder.append(" ");
+                                }
+                                commands.add("echo " + stringBuilder.toString() + "> /sys/module/msm_performance/parameters/cpu_max_freq");
+                                if (config.min_freq != null && !config.min_freq.isEmpty()) {
+                                    commands.add("chmod 0664 " + scaling_min_freq.replace("cpu0", "cpu" + core));
+                                    commands.add("echo " + config.min_freq + " > " + scaling_min_freq.replace("cpu0", "cpu" + core));
+                                }
                             }
                             // }
                         }
