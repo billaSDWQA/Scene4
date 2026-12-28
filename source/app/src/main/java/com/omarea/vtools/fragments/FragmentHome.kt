@@ -28,7 +28,6 @@ import com.omarea.store.SpfConfig
 import com.omarea.ui.AdapterCpuCores
 import com.omarea.utils.AccessibleServiceHelper
 import com.omarea.vtools.R
-import com.omarea.vtools.services.A55PerformanceService
 import com.omarea.vtools.dialogs.DialogElectricityUnit
 import kotlinx.android.synthetic.main.fragment_home.*
 import kotlinx.coroutines.*
@@ -433,10 +432,9 @@ class FragmentHome : androidx.fragment.app.Fragment() {
 
     private fun installConfig(toMode: String) {
         if (a55Device) {
-            val aggressive = toMode != ModeSwitcher.POWERSAVE
-            val storedMode = if (aggressive) ModeSwitcher.FAST else ModeSwitcher.POWERSAVE
-            // The old Scene dynamic-response service may reapply a static profile.
-            // The A55 controller replaces that path with one adaptive foreground service.
+            val storedMode = if (toMode == ModeSwitcher.POWERSAVE) ModeSwitcher.POWERSAVE else ModeSwitcher.FAST
+            // Disable the legacy dynamic-response loop; ModeSwitcher routes this
+            // existing Scene action through the verified A55 adaptive adapter.
             if (globalSPF.getBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL,
                             SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL_DEFAULT)) {
                 globalSPF.edit().putBoolean(SpfConfig.GLOBAL_SPF_DYNAMIC_CONTROL, false).apply()
@@ -446,8 +444,11 @@ class FragmentHome : androidx.fragment.app.Fragment() {
             progressBarDialog.showDialog(getString(R.string.please_wait))
             GlobalScope.launch(Dispatchers.Main) {
                 try {
-                    A55PerformanceService.start(context!!, aggressive)
-                    modeSwitcher.setCurrent(storedMode, "")
+                    modeSwitcher.setCurrent("", "")
+                    toggleMode(modeSwitcher, storedMode).await()
+                    if (ModeSwitcher.getCurrentPowerMode() != storedMode) {
+                        throw IllegalStateException("A55 CPU/GPU live read-back did not confirm the selected mode")
+                    }
                     globalSPF.edit().putString(SpfConfig.GLOBAL_SPF_POWERCFG, storedMode).apply()
                     setModeState()
                     maxFreqs.clear()
