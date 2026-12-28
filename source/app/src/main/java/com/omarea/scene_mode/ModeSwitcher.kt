@@ -221,7 +221,7 @@ open class ModeSwitcher {
             val isStructuredCustomProfile = source == SOURCE_SCENE_CUSTOM
             val isA55OfficialSource = source == SOURCE_SCENE_ACTIVE || source == SOURCE_SCENE_CONSERVATIVE
             if (isA55 && isA55OfficialSource) {
-                if (com.omarea.library.hardware.A55OfficialModeAdapter.apply(mode)) {
+                if (com.omarea.library.hardware.A55OfficialModeAdapter.apply(mode, source)) {
                     setCurrentPowercfg(mode)
                 } else {
                     Log.w("Scene-A55", "Official mode failed A55 live hardware read-back: " + mode)
