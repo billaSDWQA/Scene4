@@ -14,7 +14,6 @@ public class GpuUtils {
     private static String GPU_LOAD_PATH = null;
     private static String GPU_FREQ_CMD = null;
     private static boolean GPU_FREQ_IS_A55_CLOCK = false;
-    private static Boolean $isA55GPU = null;
     private static long A55_GPU_FREQ_DIVISOR = -1L;
 
     private static String GPU_MEMORY_CMD = null;
