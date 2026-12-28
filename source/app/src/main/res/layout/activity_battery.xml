@@ -211,6 +211,7 @@
                         android:layout_width="55dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
+                        android:gravity="end|center_vertical"
                         android:textAlignment="viewEnd"
                         android:layout_gravity="center_vertical" />
                 </LinearLayout>
