@@ -137,3 +137,12 @@ Validation still required: cloud Android build and runtime checks on an actual r
 - Displays module name, ID, version, author and the standard `disable` / `remove` marker states.
 - This first version is strictly read-only. It does not execute module scripts, install ZIPs, touch files, toggle modules or remove modules.
 - Scene5's old online module downloader was not carried over because its upstream centralized repository is deprecated and source-code archives are not guaranteed to be installable module packages.
+
+
+## 13. Root module backend separation
+
+- Extracted provider-specific discovery and module parsing into `RootModuleBackend` and `MagiskRootModuleBackend`.
+- The Activity now only renders the backend snapshot; Magisk detection and all Root shell commands run on `Dispatchers.IO`, not the UI thread.
+- The shell command no longer uses `exit`, preserving the app's shared persistent Root shell session.
+- Provider-specific behavior can be extended with KernelSU/APatch implementations later without replacing the screen or existing Scene4 Root APIs.
+- The interface remains read-only: no module installation, execution, disable, removal, or file mutation.
