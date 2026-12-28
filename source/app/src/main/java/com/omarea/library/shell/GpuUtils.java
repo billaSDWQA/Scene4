@@ -231,11 +231,40 @@ public class GpuUtils {
     }
 
     public static boolean isA55GPU() {
-        // Do not cache a negative result: root authorization and node visibility
-        // can change after the app starts. Re-probe the two capability nodes.
-        return isSamsungA55Model() &&
-                RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_freq_table") &&
-                RootFile.INSTANCE.fileExists("/sys/kernel/gpu/gpu_governor");
+        // Do not cache probe results: root authorization and driver nodes can
+        // change after startup. A supported GPU backend requires the complete
+        // set of nodes consumed by Scene's existing GPU controls and telemetry.
+        if (!isSamsungA55Model()) return false;
+        String root = "/sys/kernel/gpu/";
+        String[] required = new String[] {
+                "gpu_freq_table",
+                "gpu_available_governor",
+                "gpu_governor",
+                "gpu_min_clock",
+                "gpu_max_clock",
+                "gpu_clock"
+        };
+        for (String node : required) {
+            if (!RootFile.INSTANCE.fileExists(root + node)) return false;
+        }
+
+        String[] frequencies = splitA55List(
+                KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_freq_table'"));
+        String[] governors = splitA55List(
+                KeepShellPublic.INSTANCE.doCmdSync("cat '/sys/kernel/gpu/gpu_available_governor'"));
+        if (frequencies.length == 0 || governors.length == 0) return false;
+
+        // Reject error strings and non-numeric telemetry/limits. This prevents
+        // the official UI from exposing selectors backed by unreadable nodes.
+        String[] numericNodes = new String[] {
+                "gpu_min_clock", "gpu_max_clock", "gpu_clock"
+        };
+        for (String node : numericNodes) {
+            String value = KeepShellPublic.INSTANCE.doCmdSync(
+                    "cat '" + root + node + "'").trim();
+            if (!value.matches("[0-9]{1,12}")) return false;
+        }
+        return true;
     }
 
     public static boolean supported() {
