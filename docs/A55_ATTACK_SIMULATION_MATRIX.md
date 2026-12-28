@@ -28,6 +28,10 @@ This matrix is a controlled software test plan. It does not run destructive comm
 | A55-22 | Device identity resembles A55 but model is not exact SM-A5560 | device routing | Do not enter A55 backend; preserve legacy route | Existing route review; JVM identity test pending |
 | A55-23 | Candidate GPU utilization node exists but units are unknown | telemetry | Report unavailable; never invent a percentage | Source review |
 | A55-24 | Non-A55 device loads normal CPU/GPU profile | compatibility facade | Existing legacy path remains unchanged | Regression/build test pending |
+| A55-25 | Root is denied on first probe, then granted later | CPU/GPU capability cache | Empty/negative discovery must not be cached permanently | Source-path review; live root transition pending |
+| A55-26 | Legacy extension directly calls public Adreno power-level setters on A55 | public GPU compatibility API | Return without emitting KGSL/Adreno writes | Source-path review; API invocation test pending |
+| A55-27 | CPU stat contains malformed counters, duplicate core rows or counter reset | CPU telemetry parser | Ignore malformed rows and reject ambiguous/reset samples; never emit out-of-range percentages | JVM test |
+| A55-28 | Node payload contains KeepShell transport delimiter characters | root shell transport | Sanitize payload before it reaches transport marker parser | Source-path review; synthetic parser test pending |
 
 ## How to interpret results
 
