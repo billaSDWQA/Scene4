@@ -129,7 +129,7 @@ class MagiskRootModuleBackend : RootModuleBackend {
     )
 
     companion object {
-        private const val MODULE_LIST_COMMAND = """
+        private val MODULE_LIST_COMMAND = """
             printf '__MAGISK_MODULE_LIST_BEGIN__\n'
             MOD_DIR='/data/adb/modules'
             if [ -d "${'$'}MOD_DIR" ]; then
