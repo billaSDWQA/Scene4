@@ -17,7 +17,7 @@ class A55ProbeScriptTest {
         process.errorStream.use { it.copyTo(error) }
         val exitCode = process.waitFor()
 
-        assertEquals("Probe shell syntax error: ${error.toString(Charsets.UTF_8)}", 0, exitCode)
+        assertEquals("Probe shell syntax error: ${error.toString("UTF-8")}", 0, exitCode)
     }
 
     @Test
