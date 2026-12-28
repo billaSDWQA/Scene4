@@ -25,19 +25,19 @@ public class A55HardwareBackendTest {
     }
 
     @SuppressWarnings("unchecked")
-    private List<Object> parseNodes(String output) throws Exception {
+    private List<?> parseNodes(String output) throws Exception {
         Object instance = backend();
         Method method = instance.getClass().getDeclaredMethod("parseNodeReadings", String.class);
         method.setAccessible(true);
-        return (List<Object>) method.invoke(instance, output);
+        return (List<?>) method.invoke(instance, output);
     }
 
     @SuppressWarnings("unchecked")
-    private List<Object> parseCpuLoads(String output) throws Exception {
+    private List<?> parseCpuLoads(String output) throws Exception {
         Object instance = backend();
         Method method = instance.getClass().getDeclaredMethod("parseCpuLoads", String.class);
         method.setAccessible(true);
-        return (List<Object>) method.invoke(instance, output);
+        return (List<?>) method.invoke(instance, output);
     }
 
     private String getter(Object target, String name) throws Exception {
