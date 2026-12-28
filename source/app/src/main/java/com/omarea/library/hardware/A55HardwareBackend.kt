@@ -255,7 +255,7 @@ class A55HardwareBackend : ReadOnlyHardwareBackend<A55HardwareSnapshot> {
             printf '__CPU_STAT_FIRST_END__\n'
             sleep 0.25
             printf '__CPU_STAT_SECOND_BEGIN__\n'
-            grep '^cpu' /proc/stat 2>/dev/null
+            grep '^cpu' /proc/stat 2>/dev/null | sed 's/^/__CPU_STAT_DATA__/'
             printf '__CPU_STAT_SECOND_END__\n'
 
             printf '__A55_PROBE_END__\n'
