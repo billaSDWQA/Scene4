@@ -3,9 +3,9 @@
 buildscript {
     ext.kotlin_version = '1.4.10'
     repositories {
-        // maven{ url 'http://maven.aliyun.com/nexus/content/groups/public/'}
-        jcenter()
         google()
+        mavenCentral()
+        jcenter()
     }
     dependencies {
         classpath 'com.android.tools.build:gradle:4.0.1'
@@ -22,15 +22,15 @@ allprojects {
         maven {
             url 'https://api.xposed.info/'
         }
-        // Mirror fallback for the legacy Xposed API artifact.
-        maven {
-            url 'https://maven.aliyun.com/repository/public/'
-        }
-        // maven{ url 'http://maven.aliyun.com/nexus/content/groups/public/'}
         maven {
             url 'https://jitpack.io'
         }
         google()
+        mavenCentral()
+        // Keep the mirror as a last-resort fallback; it must not block canonical repositories.
+        maven {
+            url 'https://maven.aliyun.com/repository/public/'
+        }
         jcenter()
     }
 }
