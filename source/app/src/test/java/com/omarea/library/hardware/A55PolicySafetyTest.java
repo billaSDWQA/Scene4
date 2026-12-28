@@ -23,7 +23,13 @@ public class A55PolicySafetyTest {
             return null;
         }
 
-        Method method = type.getMethod(name, parameterTypes);
+        Method method;
+        try {
+            method = type.getMethod(name, parameterTypes);
+        } catch (NoSuchMethodException missingMethod) {
+            fail("A55PolicySafety." + name + " is not implemented yet");
+            return null;
+        }
         try {
             return method.invoke(null, args);
         } catch (InvocationTargetException error) {
@@ -186,5 +192,45 @@ public class A55PolicySafetyTest {
         assertFalse(good.isEmpty());
         assertEquals("", command("/sys/devices/system/cpu/cpufreq/policy2",
                 "scaling_governor", "schedutil' ; id #", "scaling_available_governors"));
+    }
+
+    @Test
+    public void generatedGpuMinCommandRechecksAllowlistAndMaximumBound() throws Exception {
+        String generated = (String) call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_min_clock", "600000");
+        assertFalse(generated.isEmpty());
+        assertTrue(generated.contains("/sys/kernel/gpu/gpu_freq_table"));
+        assertTrue(generated.contains("/sys/kernel/gpu/gpu_max_clock"));
+        assertTrue(generated.contains(" -lt "));
+        assertTrue(generated.contains("A55_GPU_WRITE_ROLLED_BACK"));
+    }
+
+    @Test
+    public void generatedGpuMaxCommandRechecksMinimumBound() throws Exception {
+        String generated = (String) call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_max_clock", "1000000");
+        assertFalse(generated.isEmpty());
+        assertTrue(generated.contains("/sys/kernel/gpu/gpu_min_clock"));
+        assertTrue(generated.contains(" -gt "));
+    }
+
+    @Test
+    public void generatedGpuGovernorCommandUsesGovernorAllowlist() throws Exception {
+        String generated = (String) call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_governor", "simple_ondemand");
+        assertFalse(generated.isEmpty());
+        assertTrue(generated.contains("/sys/kernel/gpu/gpu_available_governor"));
+        assertEquals("", call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_governor", "simple_ondemand;id"));
+    }
+
+    @Test
+    public void gpuCommandBuilderRejectsUnknownNodesAndPayloads() throws Exception {
+        assertEquals("", call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_busy", "1"));
+        assertEquals("", call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_min_clock", "600000' ; id #"));
+        assertEquals("", call("buildGpuWriteCommand",
+                new Class<?>[]{String.class, String.class}, "gpu_max_clock", "0"));
     }
 }
