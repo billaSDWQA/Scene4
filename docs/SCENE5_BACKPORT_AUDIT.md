@@ -1,0 +1,79 @@
+# Scene5 Backport Audit — Scene 4.7.3 Base
+
+**Status:** Source comparison completed; no Scene5 code has been copied into the app yet.  
+**Base:** Official Scene 4.7.3 release tag  
+**Base commit:** `6c66b8de7d29b19ff3a16cd7bce86cb430717066`  
+**Reference branch:** `scene5`  
+**Reference commit:** `cfd05478b322ba91c315555b56fea95865efec4d`  
+**Reference version string:** `5.0.0 Alpha`
+
+## 1. Comparison result
+
+The upstream `scene4` tree contains 1,845 entries; `scene5` contains 1,881. GitHub's compare endpoint reports the branches have diverged: Scene5 is 79 commits ahead and 9 behind the 4.7.3 release commit. This is not a clean fast-forward upgrade, so a wholesale merge is not appropriate.
+
+## 2. Root and permission flow
+
+### Kept unchanged in Scene5
+
+- `CheckRootStatus.forceGetRoot()` still uses the existing `KeepShellPublic.checkRoot()` route.
+- The retry / denied / timeout dialogs remain in place.
+- `KeepShellPublic.kt` is identical between the two refs.
+- The persistent `KeepShell` root shell implementation is unchanged except for one additive translated-output overload (see section 3).
+
+### Extracted by Scene5
+
+In 4.7.3, `CheckRootStatus.kt` contains both root-status handling and a static `grantPermission(context)` helper.
+
+Scene5 removes that permission-granting helper from `CheckRootStatus` and adds:
+
+- `app/src/main/java/com/omarea/library/permissions/GeneralPermissions.kt`
+
+Scene5's `ActivityStartSplash.kt` calls `GeneralPermissions(activity).grantPermissions()` only when `hasRoot` is true. Its permission stage also moves from a raw background `Thread` to a Main-dispatcher coroutine and chooses root-based vs user-mediated WriteSettings authorization.
+
+**Backport decision:** Keep the 4.7.3 Root checker and its existing public entrypoints. Add the extracted permission service as a separate class, then update only the permission-stage call site after verifying every caller. Do not replace the entire splash activity with Scene5's version, because that file also contains unrelated startup and UI changes.
+
+## 3. Shell API addition
+
+Scene5 adds:
+
+- `common/src/main/java/com/omarea/common/shell/ShellTranslation.kt`
+- An overload on `KeepShell.doCmdSync(shellCommand, shellTranslation)`
+
+The overload runs the existing command path and translates returned rows through the resource resolver. It does not replace the shell process, root prompt, locking, timeout, or output markers.
+
+**Backport decision:** This is an additive API candidate. Before copying it, confirm the 4.7.3 tree already contains the exact `ResourceStringResolver` base type and check whether any existing overload/signature conflicts exist.
+
+## 4. Hardware-related additions in Scene5
+
+Scene5 adds:
+
+- `GpuInfo.java`: obtains OpenGL ES renderer/vendor/version/extensions from a temporary `GLSurfaceView`.
+- `HardwareInfo.kt`: caches a platform string from `PlatformUtils` and a DDR type from `DDRUtils`.
+- `PowerUtilizationCurve.kt` and related UI / store changes.
+
+These are useful reference points, but they are **not** a complete hardware-control backend:
+
+- `GpuInfo` identifies the GL renderer; it does not read GPU utilization, devfreq, governor, or clock controls.
+- `HardwareInfo` does not define an Exynos 1480 / Xclipse 530 node profile.
+- Neither file proves that a sysfs node is writable on the A55.
+
+**Backport decision:** Reuse the useful identity-detection concepts only behind the separate A55 backend. Keep live node discovery, utilization-source validation, capability checks, snapshot-before-write, read-back, and rollback in the A55 implementation. Do not label GL renderer data as GPU load.
+
+## 5. Planned transplant order
+
+1. Import the exact, unmodified 4.7.3 source into `source/` and verify its upstream commit and file inventory.
+2. Add `GeneralPermissions.kt` as an additive class; audit call sites before changing any call.
+3. Add the translated-shell overload only if its dependency and API checks pass.
+4. Port selected Scene5 hardware-identification improvements, without copying broad unrelated UI or device-specific tuning changes.
+5. Implement the A55 backend separately and keep it read-only until current device nodes and write permissions are provided and verified.
+6. Run a cloud build and inspect the actual compiler output before claiming the port builds.
+
+## 6. Compatibility and safety constraints
+
+- Preserve all 4.7.3 features, screens, extension points, package identity, and licensing notices.
+- No mass replacement of Scene4 files with Scene5 files.
+- No guessed A55 paths, write permissions, governor names, or frequency limits.
+- No automatic SELinux changes or hardware tuning at startup.
+- Every hardware write must be opt-in, range-checked, snapshotted, read back, and reversible.
+
+This audit records verified source differences and the intended selective backport. It is not evidence that the source archive has already been imported or that the app has compiled.
